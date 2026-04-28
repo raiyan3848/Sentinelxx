@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+{% block title %}SENTINELX — Authentication{% endblock %}
+
+{% block content %}
+<div class="auth-page">
+
+  <div class="auth-logo">
+    <h1>SENTINEL<span>X</span></h1>
+    <p>◈ BEHAVIORAL BIOMETRIC AUTHENTICATION SYSTEM ◈</p>
+  </div>
+
+  <div class="auth-card card-glow">
+
+    <!-- Tab Switch -->
+    <div class="auth-tabs">
+      <button class="auth-tab active" id="tab-login" onclick="switchTab('login')">LOGIN</button>
+      <button class="auth-tab" id="tab-signup" onclick="switchTab('signup')">SIGN UP</button>
+    </div>
+
+    <!-- Error message -->
+    <div class="error-msg" id="error-msg"></div>
+
+    <!-- LOGIN FORM -->
+    <div id="form-login">
+      <div class="form-group">
+        <label class="form-label">USERNAME</label>
+        <input type="text" class="form-input" id="login-username" placeholder="Enter username" autocomplete="username" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">PASSWORD</label>
+        <input type="password" class="form-input" id="login-password" placeholder="Enter password" autocomplete="current-password" />
+      </div>
+      <button class="btn btn-primary" onclick="doLogin()">
+        ⟶ ACCESS SYSTEM
+      </button>
+    </div>
+
+    <!-- SIGNUP FORM -->
+    <div id="form-signup" style="display:none">
+      <div class="form-group">
+        <label class="form-label">USERNAME</label>
+        <input type="text" class="form-input" id="signup-username" placeholder="Choose a username" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">EMAIL ADDRESS</label>
+        <input type="email" class="form-input" id="signup-email" placeholder="you@example.com" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">PASSWORD</label>
+        <input type="password" class="form-input" id="signup-password" placeholder="Min 6 characters" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">CONFIRM PASSWORD</label>
+        <input type="password" class="form-input" id="signup-confirm" placeholder="Re-enter password" />
+      </div>
+      <button class="btn btn-primary" onclick="doSignup()">
+        ⟶ CREATE ACCOUNT
+      </button>
+    </div>
+
+    <!-- Footer note -->
+    <div style="text-align:center; margin-top:1.5rem; font-family:'JetBrains Mono',monospace; font-size:0.7rem; color:var(--text-dim);">
+      ◈ ENCRYPTED ◈ PRIVACY-SAFE ◈ BIOMETRIC-SECURED ◈
+    </div>
+
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function switchTab(tab) {
+    document.getElementById('form-login').style.display = tab === 'login' ? 'block' : 'none';
+    document.getElementById('form-signup').style.display = tab === 'signup' ? 'block' : 'none';
+    document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+    document.getElementById('tab-signup').classList.toggle('active', tab === 'signup');
+    clearError();
+  }
+
+  function showError(msg) {
+    const el = document.getElementById('error-msg');
+    el.textContent = '⚠ ' + msg;
+    el.style.display = 'block';
+  }
+
+  function clearError() {
+    document.getElementById('error-msg').style.display = 'none';
+  }
+
+  async function doLogin() {
+    clearError();
+    const username = document.getElementById('login-username').value.trim();
+    const password = document.getElementById('login-password').value;
+    if (!username || !password) return showError('Please fill in all fields.');
+
+    const res = await fetch('/login', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ username, password })
+    });
+    const data = await res.json();
+    if (data.error) return showError(data.error);
+    window.location.href = data.redirect;
+  }
+
+  async function doSignup() {
+    clearError();
+    const username = document.getElementById('signup-username').value.trim();
+    const email = document.getElementById('signup-email').value.trim();
+    const password = document.getElementById('signup-password').value;
+    const confirm_password = document.getElementById('signup-confirm').value;
+    if (!username || !email || !password) return showError('Please fill in all fields.');
+
+    const res = await fetch('/signup', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({ username, email, password, confirm_password })
+    });
+    const data = await res.json();
+    if (data.error) return showError(data.error);
+    window.location.href = data.redirect;
+  }
+
+  // Allow Enter key
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Enter') {
+      if (document.getElementById('form-login').style.display !== 'none') doLogin();
+      else doSignup();
+    }
+  });
+</script>
+{% endblock %}

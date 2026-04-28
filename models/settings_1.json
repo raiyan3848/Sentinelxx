@@ -1,0 +1,1 @@
+{"anomaly_threshold": 0.45, "normal_threshold": 0.72, "smooth_window": 8, "idle_timeout_ms": 8000, "kb_min_keys": 15, "ms_min_events": 5}

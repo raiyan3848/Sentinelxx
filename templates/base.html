@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{% block title %}SENTINELX{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  {% block head %}{% endblock %}
+</head>
+<body>
+<div class="scanlines"></div>
+
+{% if session.get('user_id') %}
+<nav class="navbar">
+  <a href="/" class="navbar-brand">SENTINEL<span>X</span></a>
+  <div class="navbar-info">
+    <span class="nav-user">◈ {{ session.get('username', '') }}</span>
+    <a href="/train" class="nav-link">TRAIN</a>
+    <a href="/live" class="nav-link">LIVE</a>
+    <a href="/live-keyboard" class="nav-link">KB PREDICT</a>
+    <a href="/live-mouse" class="nav-link">Mouse PREDICT</a>
+    <a href="/logout" class="nav-link" style="color:var(--red)">LOGOUT</a>
+  </div>
+</nav>
+{% endif %}
+
+{% block content %}{% endblock %}
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

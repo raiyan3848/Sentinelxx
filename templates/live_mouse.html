@@ -1,0 +1,559 @@
+{% extends "base.html" %}
+{% block title %}SENTINELX — Mouse Live Prediction{% endblock %}
+
+{% block head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<style>
+  .mouse-arena {
+    position: relative;
+    width: 100%;
+    height: 380px;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    cursor: crosshair;
+  }
+
+  .arena-target {
+    position: absolute;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, var(--green), #e0f5ec);
+    border: 2px solid var(--green);
+    box-shadow: 0 0 12px var(--green), 0 0 30px rgba(0, 179, 104, 0.15);
+    transform: translate(-50%, -50%);
+    cursor: pointer;
+    display: none;
+    animation: pulse-g 1.4s ease-in-out infinite;
+    z-index: 10;
+  }
+
+  @keyframes pulse-g {
+    0% {
+      box-shadow: 0 0 0 0 rgba(0, 179, 104, 0.45), 0 0 12px var(--green);
+    }
+
+    50% {
+      box-shadow: 0 0 0 14px rgba(0, 179, 104, 0), 0 0 20px var(--green);
+    }
+
+    100% {
+      box-shadow: 0 0 0 0 rgba(0, 179, 104, 0), 0 0 12px var(--green);
+    }
+  }
+
+  .arena-target.predicting {
+    animation: none;
+    border-color: var(--yellow);
+    box-shadow: 0 0 18px var(--yellow);
+  }
+
+  .trail-dot {
+    position: absolute;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: rgba(0, 179, 104, 0.3);
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+  }
+
+  .arena-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem;
+    color: var(--text-dim);
+    pointer-events: none;
+  }
+
+  .feat-cell {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.4rem 0.6rem;
+  }
+
+  .feat-cell .fn {
+    color: var(--text-dim);
+    font-size: 0.6rem;
+    letter-spacing: 0.05em;
+  }
+
+  .feat-cell .fv {
+    font-size: 0.82rem;
+    font-weight: 700;
+    margin-top: 2px;
+  }
+
+  .feat-cell .fb {
+    height: 3px;
+    border-radius: 2px;
+    margin-top: 4px;
+    background: var(--border);
+  }
+
+  .feat-cell .ff {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 0.4s;
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container page-content">
+
+  <div
+    style="margin-bottom:1.25rem; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.5rem">
+    <div style="font-family:'JetBrains Mono',monospace; font-size:0.75rem; color:var(--text-secondary)">
+      <span class="status-dot green"></span>
+      MOUSE LIVE PREDICTION — <span style="color:var(--green)">{{ username }}</span>
+    </div>
+    <div style="display:flex; gap:0.75rem; flex-wrap:wrap">
+      <button class="btn btn-secondary" style="padding:0.4rem 1rem; font-size:0.75rem" onclick="resetAll()">↺
+        RESET</button>
+      <button class="btn btn-secondary"
+        style="padding:0.4rem 1rem; font-size:0.75rem; color:var(--yellow); border-color:var(--yellow)"
+        onclick="retrainMouse()">⟳ RETRAIN</button>
+      <button class="btn btn-secondary"
+        style="padding:0.4rem 1rem; font-size:0.75rem; color:#aa88ff; border-color:#aa88ff" onclick="migrateData()"
+        title="Fix old-format data then retrain">⚙ MIGRATE+TRAIN</button>
+      <a href="/live" class="btn btn-secondary" style="padding:0.4rem 1rem; font-size:0.75rem; text-decoration:none">⊞
+        FULL DASHBOARD</a>
+    </div>
+  </div>
+
+  <div style="display:grid; grid-template-columns:1fr 420px; gap:1.5rem; align-items:start">
+
+    <!-- LEFT -->
+    <div style="display:flex; flex-direction:column; gap:1.25rem">
+
+      <div class="card card-glow">
+        <div class="section-header">
+          <div class="section-dot" style="background:var(--green);box-shadow:0 0 8px var(--green)"></div>
+          <h2>🖱 MOUSE TRAJECTORY PREDICTION</h2>
+          <span id="click-counter"
+            style="margin-left:auto; font-family:'JetBrains Mono',monospace; font-size:0.75rem; color:var(--green)">Click
+            1 / &infin;</span>
+        </div>
+        <div class="progress-bar-wrap" style="margin-bottom:0.75rem">
+          <div class="progress-bar-fill" id="session-progress" style="width:0%; background:var(--green)"></div>
+        </div>
+        <div id="arena-instruction"
+          style="font-family:'JetBrains Mono',monospace; font-size:0.78rem; color:var(--text-secondary); margin-bottom:0.75rem; background:var(--bg-panel); border:1px solid var(--border); border-radius:8px; padding:0.75rem 1rem">
+          <span style="color:var(--green)">►</span>
+          Click the pulsing target. Move naturally and click when ready.
+          Each click analyses your full trajectory for biometric prediction.
+        </div>
+        <div class="mouse-arena" id="mouse-arena">
+          <div class="arena-overlay" id="arena-overlay">
+            <div style="font-size:2.5rem; margin-bottom:0.5rem">🎯</div>
+            <div>Click anywhere to start</div>
+          </div>
+          <div class="arena-target" id="arena-target"></div>
+        </div>
+        <div
+          style="display:flex; justify-content:space-between; margin-top:0.75rem; font-family:'JetBrains Mono',monospace; font-size:0.72rem; color:var(--text-dim)">
+          <span id="move-count">Moves: 0</span>
+          <span id="min-warn" style="color:var(--yellow)"></span>
+          <span id="last-scan" style="color:var(--text-secondary)">—</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-header">
+          <div class="section-dot"></div>
+          <h2>PREDICTION LOG</h2>
+          <span id="log-count"
+            style="margin-left:auto; font-family:'JetBrains Mono',monospace; font-size:0.7rem; color:var(--text-dim)">0
+            predictions</span>
+        </div>
+        <div id="pred-log"
+          style="font-family:'JetBrains Mono',monospace; font-size:0.72rem; max-height:200px; overflow-y:auto; display:flex; flex-direction:column; gap:0.4rem">
+          <div style="color:var(--text-dim)">— Waiting for first prediction —</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-header">
+          <div class="section-dot"></div>
+          <h2>TRAJECTORY FEATURES</h2>
+          <span id="feat-ts"
+            style="margin-left:auto; font-family:'JetBrains Mono',monospace; font-size:0.7rem; color:var(--text-dim)"></span>
+        </div>
+        <div id="feature-grid"
+          style="display:grid; grid-template-columns:repeat(3,1fr); gap:0.5rem; font-family:'JetBrains Mono',monospace">
+          <div style="color:var(--text-dim); font-size:0.72rem">— Click a target to see features —</div>
+        </div>
+      </div>
+
+      <!-- Config -->
+      <div class="card">
+        <div class="section-header">
+          <div class="section-dot"></div>
+          <h2>CONFIG</h2>
+        </div>
+        <div
+          style="font-family:'JetBrains Mono',monospace; font-size:0.72rem; color:var(--text-secondary); display:flex; gap:1.5rem; align-items:center; flex-wrap:wrap">
+          <label style="display:flex; align-items:center; gap:0.5rem">
+            Min moves:
+            <input type="number" id="cfg-min" value="10" min="5" max="50"
+              style="width:52px; background:var(--bg-panel); border:1px solid var(--border); color:var(--text-primary); border-radius:4px; padding:2px 6px; font-family:'JetBrains Mono',monospace; font-size:0.72rem" />
+          </label>
+          <label style="display:flex; align-items:center; gap:0.5rem">
+            Smooth window:
+            <input type="number" id="cfg-smooth" value="3" min="1" max="8"
+              style="width:52px; background:var(--bg-panel); border:1px solid var(--border); color:var(--text-primary); border-radius:4px; padding:2px 6px; font-family:'JetBrains Mono',monospace; font-size:0.72rem" />
+          </label>
+          <button class="btn btn-secondary" style="padding:0.3rem 0.75rem; font-size:0.7rem"
+            onclick="applyConfig()">APPLY</button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT -->
+    <div style="display:flex; flex-direction:column; gap:1.25rem; position:sticky; top:80px">
+
+      <div class="card card-glow">
+        <div class="section-header">
+          <div class="section-dot" id="trust-dot"></div>
+          <h2>TRUST SCORE</h2>
+        </div>
+        <div style="text-align:center; padding:1rem 0 0.5rem">
+          <div class="trust-score-display high" id="trust-num">—</div>
+          <div
+            style="font-family:'JetBrains Mono',monospace; font-size:0.65rem; color:var(--text-secondary); letter-spacing:0.1em; margin-top:4px">
+            MOUSE BIOMETRIC INDEX</div>
+        </div>
+        <div class="trust-bar-wrap" style="margin:0.75rem 0">
+          <div class="trust-bar-fill" id="trust-bar" style="width:0%; background:var(--green)"></div>
+        </div>
+        <div style="text-align:center; margin-bottom:0.75rem">
+          <div id="verdict-badge" class="verdict-badge" style="display:none"></div>
+        </div>
+        <div
+          style="background:var(--bg-panel); border:1px solid var(--border); border-radius:8px; padding:0.75rem 1rem; font-family:'JetBrains Mono',monospace; font-size:0.7rem; color:var(--text-secondary)">
+          <div style="display:flex; justify-content:space-between; margin-bottom:0.35rem"><span>Mahal
+              Distance</span><span id="d-mahal" style="color:var(--cyan)">—</span></div>
+          <div style="display:flex; justify-content:space-between; margin-bottom:0.35rem"><span>Threshold</span><span
+              id="d-thresh">—</span></div>
+          <div style="display:flex; justify-content:space-between; margin-bottom:0.35rem"><span>Norm. Dist.</span><span
+              id="d-norm" style="color:var(--yellow)">—</span></div>
+          <div style="display:flex; justify-content:space-between"><span>Smooth Window</span><span id="d-smooth"
+              style="color:var(--text-dim)">3</span></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-header">
+          <div class="section-dot"></div>
+          <h2>SESSION STATS</h2>
+        </div>
+        <div class="stats-grid">
+          <div class="stat-item">
+            <div class="stat-number" id="s-clicks" style="color:var(--green)">0</div>
+            <div class="stat-label">Clicks</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-number" id="s-preds">0</div>
+            <div class="stat-label">Predictions</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-number" id="s-normal" style="color:var(--green)">0</div>
+            <div class="stat-label">NORMAL</div>
+          </div>
+          <div class="stat-item">
+            <div class="stat-number" id="s-anomaly" style="color:var(--red)">0</div>
+            <div class="stat-label">ANOMALY</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-header">
+          <div class="section-dot"></div>
+          <h2>TRUST HISTORY</h2>
+        </div>
+        <div
+          style="height:150px; background:var(--bg-panel); border-radius:8px; padding:0.5rem; border:1px solid var(--border)">
+          <canvas id="trust-chart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="section-header">
+          <div class="section-dot"></div>
+          <h2>DECISION FACTORS</h2>
+        </div>
+        <div id="decision-factors"
+          style="font-family:'JetBrains Mono',monospace; font-size:0.72rem; color:var(--text-secondary); line-height:2.2">
+          — Waiting for prediction —
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<div class="modal-overlay" id="anomaly-modal">
+  <div class="modal-box">
+    <div class="modal-icon">⚠</div>
+    <div class="modal-title">REPEATED ANOMALIES DETECTED</div>
+    <div class="modal-text">Your mouse movement patterns do not match the enrolled profile across multiple
+      targets.<br><br>Session has been flagged for re-authentication.</div>
+    <div style="display:flex; gap:1rem; justify-content:center">
+      <button class="btn btn-secondary" onclick="dismissModal()">CONTINUE TESTING</button>
+      <a href="/logout" class="btn btn-primary" style="text-decoration:none">RE-AUTHENTICATE</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const TARGETS = {{ mouse_targets | tojson }};
+
+  let trajectory = [], totalMoves = 0, clickCount = 0, predCount = 0;
+  let normalCount = 0, anomalyCount = 0, anomalyStreak = 0;
+  let targetIdx = Math.floor(Math.random() * TARGETS.length);
+  let isTracking = false, started = false;
+  let MIN_MOVES = 10, SMOOTH_WIN = 3;
+  let currentTX = 0, currentTY = 0;
+  const trustHistory = [], HISTORY_MAX = 25;
+
+  // Chart
+  const ctx = document.getElementById('trust-chart').getContext('2d');
+  const trustChart = new Chart(ctx, {
+    type: 'line',
+    data: { labels: [], datasets: [{ label: 'Trust', data: [], borderColor: '#00b368', backgroundColor: 'rgba(0,179,104,0.12)', borderWidth: 2, tension: 0.4, fill: true, pointRadius: 3, pointBackgroundColor: '#00b368' }] },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: { duration: 350 },
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { display: false },
+        y: { min: 0, max: 1, grid: { color: 'rgba(0,0,0,0.06)' }, ticks: { color: '#5a6a7e', font: { family: 'JetBrains Mono', size: 10 }, callback: v => Math.round(v * 100) + '%' } }
+      }
+    }
+  });
+
+  const arena = document.getElementById('mouse-arena');
+  const target = document.getElementById('arena-target');
+
+  arena.addEventListener('click', () => { if (!started) startSession(); });
+
+  arena.addEventListener('mousemove', e => {
+    if (!isTracking) return;
+    const rect = arena.getBoundingClientRect();
+    const x = e.clientX - rect.left, y = e.clientY - rect.top, t = Date.now();
+    trajectory.push({ x, y, t });
+    totalMoves++;
+    document.getElementById('move-count').textContent = `Moves: ${totalMoves}`;
+    const rem = Math.max(0, MIN_MOVES - trajectory.length);
+    document.getElementById('min-warn').textContent = rem > 0 ? `Need ${rem} more moves` : '';
+    // Trail dot
+    const dot = document.createElement('div');
+    dot.className = 'trail-dot';
+    dot.style.left = x + 'px'; dot.style.top = y + 'px';
+    arena.appendChild(dot);
+    setTimeout(() => dot.remove(), 600);
+  });
+
+  function startSession() {
+    started = true;
+    document.getElementById('arena-overlay').style.display = 'none';
+    showTarget();
+  }
+
+  function showTarget() {
+    const [px, py] = TARGETS[targetIdx % TARGETS.length];
+    const w = arena.offsetWidth, h = arena.offsetHeight;
+    currentTX = (px / 100) * w;
+    currentTY = (py / 100) * h;
+    target.style.left = px + '%'; target.style.top = py + '%';
+    target.style.display = 'block'; target.className = 'arena-target';
+    trajectory = []; isTracking = true;
+    document.getElementById('click-counter').textContent = `Click ${clickCount + 1} / &infin;`;
+    target.onclick = async () => {
+      if (!isTracking) return;
+      if (trajectory.length < MIN_MOVES) {
+        document.getElementById('min-warn').textContent = `⚠ Need ${MIN_MOVES - trajectory.length} more moves`;
+        return;
+      }
+      isTracking = false; clickCount++;
+      target.className = 'arena-target predicting';
+      await predictClick();
+      target.style.display = 'none'; targetIdx++;
+      setTimeout(showTarget, 500);
+    };
+  }
+
+  async function predictClick() {
+    // Notify activity to unfreeze idle gate
+    fetch('/api/notify-activity', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modality: 'mouse' }) }).catch(() => { });
+    document.getElementById('last-scan').textContent = '⚙ Analysing...';
+
+    const fRes = await fetch('/api/extract-mouse', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ events: trajectory, target_x: currentTX, target_y: currentTY })
+    });
+    const fData = await fRes.json();
+    if (!fData.success || !fData.features) {
+      document.getElementById('last-scan').textContent = '⚠ Feature extraction failed'; return;
+    }
+    renderFeatures(fData.features);
+
+    const pRes = await fetch('/api/predict', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ features: fData.features, modality: 'mouse' })
+    });
+    const pred = await pRes.json();
+    if (!pred.trust_score) { document.getElementById('last-scan').textContent = '⚠ Model not trained'; return; }
+
+    updateTrust(pred);
+    addLog(pred);
+    updateStats(pred.verdict);
+    document.getElementById('last-scan').textContent = '✓ ' + new Date().toLocaleTimeString();
+  }
+
+  function updateTrust(pred) {
+    const trust = pred.trust_score, pct = Math.round(trust * 100);
+    const numEl = document.getElementById('trust-num'), bar = document.getElementById('trust-bar');
+    const badge = document.getElementById('verdict-badge'), dot = document.getElementById('trust-dot');
+    numEl.textContent = pct + '%'; bar.style.width = pct + '%'; badge.style.display = 'inline-block';
+    const isN = trust >= 0.72, isU = trust >= 0.45 && trust < 0.72;
+    if (isN) {
+      numEl.className = 'trust-score-display high'; bar.style.background = 'var(--green)';
+      badge.className = 'verdict-badge NORMAL'; badge.textContent = '✓ AUTHENTIC USER';
+      dot.style.background = 'var(--green)'; dot.style.boxShadow = '0 0 8px var(--green)'; anomalyStreak = 0;
+    } else if (isU) {
+      numEl.className = 'trust-score-display mid'; bar.style.background = 'var(--yellow)';
+      badge.className = 'verdict-badge UNCERTAIN'; badge.textContent = '⚠ LOW CONFIDENCE';
+      dot.style.background = 'var(--yellow)'; dot.style.boxShadow = '0 0 8px var(--yellow)'; anomalyStreak = 0;
+    } else {
+      numEl.className = 'trust-score-display low'; bar.style.background = 'var(--red)';
+      badge.className = 'verdict-badge ANOMALY'; badge.textContent = '✗ ANOMALY DETECTED';
+      dot.style.background = 'var(--red)'; dot.style.boxShadow = '0 0 8px var(--red)';
+      anomalyStreak++;
+      if (anomalyStreak >= 3) document.getElementById('anomaly-modal').classList.add('show');
+    }
+    const d = pred.details || {};
+    document.getElementById('d-mahal').textContent = d.mahal_distance != null ? d.mahal_distance.toFixed(3) : '—';
+    document.getElementById('d-thresh').textContent = d.threshold != null ? d.threshold.toFixed(3) : '—';
+    document.getElementById('d-norm').textContent = d.norm_dist != null ? d.norm_dist.toFixed(3) : '—';
+    document.getElementById('d-smooth').textContent = SMOOTH_WIN;
+    const nd = d.norm_dist;
+    document.getElementById('d-norm').style.color = nd == null ? 'var(--text-dim)' : nd < 0.6 ? 'var(--green)' : nd < 1.0 ? 'var(--yellow)' : 'var(--red)';
+    const factors = (d.decision_factors || []);
+    document.getElementById('decision-factors').innerHTML = factors.length
+      ? factors.map(f => { const g = f.includes('consistent') || f.includes('match') || f.includes('verified'); return `<div style="color:${g ? 'var(--green)' : 'var(--yellow)'}">${g ? '✓' : '⚠'} ${f.replace(/_/g, ' ').toUpperCase()}</div>`; }).join('')
+      : '<div style="color:var(--text-dim)">— No factors —</div>';
+    trustHistory.push(trust);
+    if (trustHistory.length > HISTORY_MAX) trustHistory.shift();
+    trustChart.data.labels = trustHistory.map((_, i) => i + 1);
+    trustChart.data.datasets[0].data = trustHistory;
+    trustChart.data.datasets[0].borderColor = isN ? '#00b368' : isU ? '#d4a017' : '#e03050';
+    trustChart.data.datasets[0].backgroundColor = isN ? 'rgba(0,179,104,0.12)' : isU ? 'rgba(212,160,23,0.12)' : 'rgba(224,48,80,0.12)';
+    trustChart.update();
+  }
+
+  function addLog(pred) {
+    predCount++;
+    const log = document.getElementById('pred-log');
+    const trust = pred.trust_score, pct = Math.round(trust * 100);
+    const color = trust >= 0.72 ? 'var(--green)' : trust >= 0.45 ? 'var(--yellow)' : 'var(--red)';
+    const icon = trust >= 0.72 ? '✓' : trust >= 0.45 ? '⚠' : '✗';
+    const d = pred.details || {};
+    const nd = d.norm_dist != null ? ` nd=${d.norm_dist.toFixed(2)}` : '';
+    if (log.firstElementChild && log.firstElementChild.style.color) log.innerHTML = '';
+    const e = document.createElement('div');
+    e.style.cssText = `display:flex;align-items:center;gap:.75rem;padding:.5rem .75rem;background:var(--bg-panel);border:1px solid var(--border);border-left:3px solid ${color};border-radius:6px;`;
+    e.innerHTML = `<span style="color:${color};font-size:.9rem;flex-shrink:0">${icon}</span><span style="flex:1;color:var(--text-secondary)">Click #${predCount}${nd}</span><span style="color:${color};font-weight:700;flex-shrink:0">${pct}%</span><span style="color:var(--text-dim);flex-shrink:0">${new Date().toLocaleTimeString()}</span>`;
+    log.insertBefore(e, log.firstChild);
+    document.getElementById('log-count').textContent = `${predCount} prediction${predCount !== 1 ? 's' : ''}`;
+  }
+
+  const FNAMES = ['vel_mean', 'vel_std', 'vel_skew', 'vel_kurt', 'path_eff', 'smooth', 'dir_chg', 'click_prec', 'pauses', 'micro_mv', 'approach', 'log_evts', 'log_dur'];
+  const FMAX = [3, 3, 5, 5, 1, 100, 1, 5, 1, 1, 5, 6, 10];
+  function renderFeatures(features) {
+    document.getElementById('feat-ts').textContent = new Date().toLocaleTimeString();
+    document.getElementById('feature-grid').innerHTML = features.map((val, i) => {
+      const name = FNAMES[i] || `f${i}`, mx = FMAX[i] || 10;
+      const pct = Math.min(100, Math.abs(val) / mx * 100);
+      const col = pct < 40 ? 'var(--green)' : pct < 75 ? 'var(--yellow)' : 'var(--red)';
+      const disp = Math.abs(val) < 10 ? val.toFixed(3) : val.toFixed(1);
+      return `<div class="feat-cell"><div class="fn">${name.toUpperCase()}</div><div class="fv" style="color:${col}">${disp}</div><div class="fb"><div class="ff" style="width:${pct}%;background:${col}"></div></div></div>`;
+    }).join('');
+  }
+
+  function updateStats(verdict) {
+    if (verdict === 'NORMAL') normalCount++;
+    if (verdict === 'ANOMALY') anomalyCount++;
+    document.getElementById('s-clicks').textContent = clickCount;
+    document.getElementById('s-preds').textContent = predCount;
+    document.getElementById('s-normal').textContent = normalCount;
+    document.getElementById('s-anomaly').textContent = anomalyCount;
+  }
+
+  function applyConfig() {
+    MIN_MOVES = parseInt(document.getElementById('cfg-min').value) || 10;
+    SMOOTH_WIN = parseInt(document.getElementById('cfg-smooth').value) || 3;
+    document.getElementById('d-smooth').textContent = SMOOTH_WIN;
+    fetch('/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ms_min_events: MIN_MOVES, smooth_window: SMOOTH_WIN }) });
+  }
+
+  function resetAll() {
+    trajectory = []; totalMoves = 0; clickCount = 0; predCount = 0;
+    normalCount = 0; anomalyCount = 0; anomalyStreak = 0; isTracking = false; started = false;
+    trustHistory.length = 0;
+    trustChart.data.labels = []; trustChart.data.datasets[0].data = []; trustChart.update();
+    target.style.display = 'none';
+    document.getElementById('arena-overlay').style.display = 'flex';
+    document.getElementById('trust-num').textContent = '—';
+    document.getElementById('verdict-badge').style.display = 'none';
+    document.getElementById('pred-log').innerHTML = '<div style="color:var(--text-dim)">— Waiting for first prediction —</div>';
+    document.getElementById('feature-grid').innerHTML = '<div style="color:var(--text-dim); font-size:0.72rem">— Click a target to see features —</div>';
+    document.getElementById('decision-factors').innerHTML = '— Waiting for prediction —';
+    ['d-mahal', 'd-thresh', 'd-norm'].forEach(id => document.getElementById(id).textContent = '—');
+    ['s-clicks', 's-preds', 's-normal', 's-anomaly'].forEach(id => document.getElementById(id).textContent = '0');
+    document.getElementById('move-count').textContent = 'Moves: 0';
+    document.getElementById('log-count').textContent = '0 predictions';
+  }
+
+  async function retrainMouse() {
+    if (!confirm('Retrain MOUSE model from all DB samples?\nAuto-normalizes old and new format data.')) return;
+    const res = await fetch('/api/retrain', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modality: 'mouse' }) });
+    if (!res.ok) { alert('Server error ' + res.status); return; }
+    const data = await res.json();
+    const ms = data.mouse || {};
+    if (ms.error) { alert('Error: ' + ms.error); return; }
+    alert('Mouse model retrained!\n\nSamples in DB: ' + (ms.total_in_db || '?') + '\nFormat-excluded: ' + (ms.samples_excluded_format || 0) + '\nUsed: ' + ms.samples_used + '\n\nAccuracy: ' + ms.training_accuracy + '%  FPR: ' + ms.fpr + '%');
+    location.reload();
+  }
+
+  async function migrateData() {
+    if (!confirm('Run data migration + retrain?\n\nFixes old-format mouse samples (raw to log scale), removes outliers, then retrains.')) return;
+    const mRes = await fetch('/api/migrate-data', { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+    if (!mRes.ok) { alert('Migration failed: ' + mRes.status); return; }
+    const mData = await mRes.json();
+    const ms = mData.mouse || {};
+    alert('Migration done!\nMouse: ' + ms.before + ' to ' + ms.after + ' samples.  Removed: ' + ms.deleted + '  Converted: ' + ms.converted + '\n\nNow retraining...');
+    const rRes = await fetch('/api/retrain', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modality: 'mouse' }) });
+    if (!rRes.ok) { alert('Retrain failed: ' + rRes.status); return; }
+    const rData = await rRes.json();
+    const rms = rData.mouse || {};
+    alert(rms.error ? 'Retrain error: ' + rms.error : 'Retrained!  Accuracy: ' + rms.training_accuracy + '%  FPR: ' + rms.fpr + '%  Samples used: ' + rms.samples_used);
+    location.reload();
+  }
+
+  function dismissModal() { document.getElementById('anomaly-modal').classList.remove('show'); anomalyStreak = 0; }
+</script>
+{% endblock %}

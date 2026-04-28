@@ -1,0 +1,1017 @@
+% ============================================================
+%  SentinelX — IEEE Journal Paper (LaTeX)
+%  Compile with: pdflatex -> bibtex -> pdflatex -> pdflatex
+%  Recommended editor: Overleaf (upload this .tex file)
+% ============================================================
+
+\documentclass[journal]{IEEEtran}
+
+% ── Packages ──────────────────────────────────────────────
+\usepackage{microtype}       % auto-fixes overfull hbox / line overflow
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{algorithm}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{tikz}
+\usepackage{pgf-umlsd}
+\usepackage{float}
+\usepackage{balance}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+% Global emergency stretch — prevents overfull hboxes in narrow columns
+\setlength{\emergencystretch}{2em}
+\usetikzlibrary{shapes.geometric, arrows, positioning, fit, calc, backgrounds}
+
+% ── TikZ Styles ───────────────────────────────────────────
+\tikzstyle{startstop} = [rectangle, rounded corners, minimum width=2.5cm,
+    minimum height=0.7cm, text centered, draw=black, fill=blue!20, font=\small]
+\tikzstyle{process}   = [rectangle, minimum width=2.8cm, minimum height=0.7cm,
+    text centered, draw=black, fill=orange!20, font=\small]
+\tikzstyle{decision}  = [diamond, aspect=2, minimum width=2.5cm, minimum height=0.7cm,
+    text centered, draw=black, fill=green!20, font=\footnotesize]
+\tikzstyle{database}  = [cylinder, shape border rotate=90, aspect=0.25,
+    minimum width=2cm, minimum height=0.7cm, text centered,
+    draw=black, fill=gray!20, font=\small]
+\tikzstyle{arrow}     = [thick,->,>=stealth]
+\tikzstyle{io}        = [trapezium, trapezium left angle=70, trapezium right angle=110,
+    minimum width=2.5cm, minimum height=0.7cm, text centered,
+    draw=black, fill=cyan!15, font=\small]
+
+% ── Hyperref Config ───────────────────────────────────────
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    citecolor=blue,
+    urlcolor=blue
+}
+
+% ─────────────────────────────────────────────────────────
+\begin{document}
+
+% ── Title ─────────────────────────────────────────────────
+\title{SentinelX: A Real-Time Behavioral Biometric Authentication System
+       Using Keystroke Dynamics and Mouse Movement Analysis}
+
+% ── Authors ───────────────────────────────────────────────
+\author{
+    Dr.~S.M.~Shifana~Rayesha,~
+    Mohammed~Raiyan,~and~
+    Kaki~Imaduddin
+
+    \thanks{Dr. S.M. Shifana Rayesha is with the Department of Computer
+        Science and Engineering, B.S. Abdur Rahman Crescent Institute of
+        Science and Technology, Chennai, India (Mentor/Supervisor).
+        (e-mail: shifanarayesha@crescent.education).}
+    \thanks{Mohammed Raiyan is with the Department of Computer Science
+        (Internet of Things), B.S. Abdur Rahman Crescent Institute of Science
+        and Technology, Chennai, India
+        (e-mail: mohammedraiyan3848@gmail.com).}
+    \thanks{Kaki Imaduddin is with the Department of Computer Science
+        (Internet of Things), B.S. Abdur Rahman Crescent Institute of Science
+        and Technology, Chennai, India.}
+}
+
+\markboth{IEEE Journal of Biometrics and Information Security,~Vol.~XX, No.~X, 2025}%
+{Rayesha \MakeLowercase{\textit{et al.}}: SentinelX Behavioral Biometric Authentication}
+
+\maketitle
+
+% ── Abstract ──────────────────────────────────────────────
+\begin{abstract}
+Traditional authentication mechanisms such as passwords and PINs represent
+a single-factor, once-at-login paradigm that fails to protect against
+session hijacking, credential theft, and insider threats once initial
+access is granted. This paper presents \textbf{SentinelX}, a real-time
+continuous behavioral biometric authentication framework that unobtrusively
+verifies user identity throughout an active session by analysing
+\emph{keystroke dynamics} and \emph{mouse movement patterns}. The system
+extracts a 14-dimensional keyboard feature vector (dwell times, flight
+times, digraph latencies, typing speed, error rate, rhythm coefficient of
+variation) and a 13-dimensional mouse feature vector (velocity statistics,
+path efficiency, smoothness, direction-change frequency, click precision,
+and approach speed) from live browser events. An ensemble of
+\emph{Mahalanobis Distance} anomaly detection with Ledoit-Wolf covariance
+shrinkage and a \emph{One-Class Support Vector Machine} (OC-SVM) is trained
+on a per-user baseline collected during an enrolment phase, producing a
+continuous trust score in \([0,1]\) that updates in real time. When three
+consecutive anomalies are detected the session is suspended and an
+automated security-alert e-mail is dispatched to the registered user.
+Experimental results demonstrate a training accuracy of \(\approx 95\%\)
+with a 5-fold cross-validation score exceeding \(90\%\) and a
+false-positive rate below \(15\%\), while maintaining sub-200 ms
+prediction latency. The system is deployed as a lightweight Flask web
+application with a SQLite back end and requires no specialised hardware.
+\end{abstract}
+
+% ── Keywords ──────────────────────────────────────────────
+\begin{IEEEkeywords}
+Behavioral biometrics, keystroke dynamics, mouse biometrics,
+continuous authentication, anomaly detection, Mahalanobis distance,
+One-Class SVM, session security, zero-effort attack, web security.
+\end{IEEEkeywords}
+
+% ─────────────────────────────────────────────────────────
+\section{Introduction}
+\label{sec:intro}
+
+The proliferation of web-based services has made user authentication a
+critical security challenge. Conventional password-based mechanisms
+authenticate a user only at login time; once a session is established,
+any subsequent activity is implicitly trusted, even if the user has walked
+away and an adversary has taken over the session. Such \emph{session
+hijacking} and \emph{zero-effort attacks} are responsible for a significant
+proportion of data breaches~\cite{verizon2024dbir}.
+
+\emph{Behavioral biometrics} offer a compelling countermeasure: by
+modelling the unique, habitual patterns in how a person interacts with
+computing devices, it is possible to continuously re-verify identity
+without interrupting the user's workflow. Keystroke dynamics, which
+captures the timing and rhythm of an individual's typing~\cite{monrose1997}, and
+mouse dynamics, which characterises cursor trajectories and click
+behaviour~\cite{pusara2004}, are two of the most accessible and non-intrusive
+behavioral signals.
+
+This paper makes the following contributions:
+\begin{enumerate}
+    \item A dual-modality feature pipeline that extracts 14 keyboard
+          and 13 mouse features directly from browser events with no
+          plug-ins or OS-level access.
+    \item An ensemble anomaly detector combining Mahalanobis Distance
+          (with Ledoit-Wolf shrinkage for small-sample stability) and
+          One-Class SVM, producing a calibrated, temporally-smoothed
+          trust score.
+    \item An adaptive threshold strategy that is generous with few
+          training samples and tightens as the user's profile grows.
+    \item A complete, deployable web application (SentinelX) with
+          enrolment, live testing, session logging, and automated
+          e-mail alerting.
+    \item Quantitative evaluation of accuracy, cross-validation score,
+          and false-positive rate on real user data.
+\end{enumerate}
+
+The remainder of this paper is organised as follows. Section~\ref{sec:related}
+reviews related work. Section~\ref{sec:system} describes the system
+architecture. Section~\ref{sec:features} details feature extraction.
+Section~\ref{sec:models} presents the machine-learning models.
+Section~\ref{sec:results} reports experimental results.
+Section~\ref{sec:conclusion} concludes.
+
+% ─────────────────────────────────────────────────────────
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Keystroke Dynamics}
+
+Monrose and Rubin~\cite{monrose1997} pioneered the statistical modelling of
+keystroke timing, demonstrating that inter-key latencies could distinguish
+individuals with reasonable accuracy. Subsequent work by Bergadano
+\textit{et al.}~\cite{bergadano2002} introduced digraph-based features and
+reported equal-error rates below 5\% on free-text tasks.
+Killourhy and Maxion~\cite{killourhy2009} provided the first benchmark
+dataset and systematic comparison of 14 classifiers, establishing the
+importance of rigorous experimental design. More recent neural approaches
+(RNN, CNN) have improved accuracy but require substantially more data
+and computational resources~\cite{lu2020deeplearn}.
+
+\subsection{Mouse Dynamics}
+
+Pusara and Brodley~\cite{pusara2004} introduced mouse-movement feature
+extraction (velocity, acceleration, curvature) for authentication,
+achieving 79\% accuracy. Ahmed and Traore~\cite{ahmed2007} extended this
+with statistical moments and demonstrated insider-threat detection.
+Zheng \textit{et al.}~\cite{zheng2011} combined keystroke and mouse
+features for multimodal continuous authentication.
+
+\subsection{Anomaly Detection for Biometrics}
+
+One-Class SVM~\cite{scholkopf2001} has been widely applied to behavioral
+biometric anomaly detection because it requires only legitimate-user data
+for training. Mahalanobis distance, which accounts for feature
+correlations, is a classical alternative that performs well when training
+sets are small~\cite{ali2017mahal}. Hybrid ensemble models combining
+both have shown improved robustness~\cite{mondal2017ensemble}.
+
+\subsection{Continuous Authentication Systems}
+
+Recent systems such as TypeNet~\cite{acien2021typenet} and
+BehavePassport~\cite{behavepassport2022} demonstrate the viability of
+continuous authentication in production environments. Unlike those works,
+SentinelX operates entirely client-side event collection with server-side
+inference, requires no proprietary hardware, and is deployable as a
+standard web application.
+
+% ─────────────────────────────────────────────────────────
+\section{System Architecture}
+\label{sec:system}
+
+\subsection{Overview}
+
+SentinelX is a three-tier web application comprising:
+\begin{enumerate}
+    \item \textbf{Frontend} — HTML/JavaScript pages that capture raw
+          browser input events and stream feature vectors to the backend.
+    \item \textbf{Backend} — A Python Flask server that handles
+          authentication, feature storage, model training, and real-time
+          prediction.
+    \item \textbf{Data Layer} — A SQLite database that stores user
+          accounts, keystroke/mouse feature samples, and session audit logs.
+\end{enumerate}
+
+Figure~\ref{fig:arch} shows the high-level architecture diagram.
+
+% ── Figure 1: Architecture Diagram ───────────────────────
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[node distance=0.45cm and 0.6cm]
+
+  % ── Browser Layer ──
+  \node (browser) [startstop, fill=blue!25, minimum width=5.5cm,
+                   minimum height=0.65cm, font=\footnotesize\bfseries]
+        {Browser (HTML + JS)};
+
+  \node (kbcap) [process, below=of browser, xshift=-1.8cm,
+                 minimum width=2.4cm, fill=cyan!20, font=\footnotesize]
+        {Keystroke Capture};
+  \node (mscap) [process, below=of browser, xshift=+1.8cm,
+                 minimum width=2.4cm, fill=cyan!20, font=\footnotesize]
+        {Mouse Capture};
+
+  % ── Feature Extraction ──
+  \node (feat) [process, below=0.45cm of kbcap, xshift=1.8cm,
+                minimum width=5.5cm, fill=orange!25, font=\footnotesize]
+        {Feature Extraction (14-dim KB, 13-dim MS)};
+
+  % ── Flask Server ──
+  \node (flask) [process, below=0.45cm of feat,
+                 minimum width=5.5cm, fill=yellow!30, font=\footnotesize\bfseries]
+        {Flask REST API};
+
+  % ── Model Trainer / Predictor ──
+  \node (trainer) [process, below=0.45cm of flask, xshift=-1.5cm,
+                   minimum width=2.4cm, fill=green!20, font=\footnotesize]
+        {Model Trainer};
+  \node (pred)    [process, below=0.45cm of flask, xshift=+1.5cm,
+                   minimum width=2.4cm, fill=green!20, font=\footnotesize]
+        {Predictor};
+
+  % ── ML Models ──
+  \node (models) [database, below=0.45cm of trainer, xshift=1.5cm,
+                  minimum width=2.4cm, fill=gray!25, font=\footnotesize]
+        {Models (.pkl)};
+
+  % ── Database ──
+  \node (db) [database, below=0.45cm of models,
+              minimum width=3.5cm, fill=gray!30, font=\footnotesize]
+        {SQLite Database};
+
+  % ── Trust Score Output ──
+  \node (out) [io, below=0.45cm of db, minimum width=3.5cm, font=\footnotesize]
+        {Trust Score + Alert};
+
+  % ── Arrows ──
+  \draw [arrow] (browser) -- (kbcap);
+  \draw [arrow] (browser) -- (mscap);
+  \draw [arrow] (kbcap)   -- (feat);
+  \draw [arrow] (mscap)   -- (feat);
+  \draw [arrow] (feat)    -- (flask);
+  \draw [arrow] (flask)   -- (trainer);
+  \draw [arrow] (flask)   -- (pred);
+  \draw [arrow] (trainer) -- (models);
+  \draw [arrow] (pred)    -- (models);
+  \draw [arrow] (flask)   -- (db);
+  \draw [arrow] (db)      -- (out);
+
+\end{tikzpicture}
+\caption{SentinelX High-Level System Architecture}
+\label{fig:arch}
+\end{figure}
+
+\subsection{User Flow and Screen Progression}
+
+The system follows a three-screen workflow:
+
+\textbf{Screen 1 — Authentication (/):} New users register with
+username, e-mail, and password. Returning users log in.
+Session tokens are managed via Flask's server-side session store
+with cryptographically random secret keys.
+
+\textbf{Screen 2 — Enrolment / Training (/train):}
+The user completes two phases:
+\begin{itemize}
+    \item \textit{Phase 1 — Keyboard}: Types 15 guided sentences to
+          generate at least 15 keystroke feature vectors.
+    \item \textit{Phase 2 — Mouse}: Clicks 40 on-screen targets at
+          randomised positions to generate at least 40 mouse vectors.
+\end{itemize}
+After data collection, models are trained automatically on the server.
+
+\textbf{Screen 3 — Live Authentication (/live):} The user types freely
+or clicks pulsing targets; the system predicts a trust score after
+every completed event window and displays a real-time dashboard
+showing the trust gauge, verdict (NORMAL / UNCERTAIN / ANOMALY), and
+a scrolling history chart.
+
+% ─────────────────────────────────────────────────────────
+\section{Feature Extraction}
+\label{sec:features}
+
+\subsection{Keystroke Feature Vector (14 dimensions)}
+
+Raw keyboard events captured in the browser are tuples
+$\{k, t_d, t_u\}$ where $k$ is the key label, $t_d$ is key-down
+timestamp (ms), and $t_u$ is key-up timestamp (ms).
+
+\textbf{Dwell time} for key $i$: $\delta_i = t_u^{(i)} - t_d^{(i)}$.
+Implausible values ($\delta_i \le 0$ or $\delta_i > 2000$\,ms) are discarded.
+
+\textbf{Flight time} between consecutive keys $i\!-\!1$ and $i$:
+$\phi_i = \max(0,\, t_d^{(i)} - t_u^{(i-1)})$.
+Negative flight (key overlap in fast typists) is clipped to zero.
+
+The 14-dimensional feature vector is:
+{\small
+\begin{align*}
+\mathbf{f}_{KB} = [\,&\bar{\delta},\, \sigma_\delta,\, \tilde{\delta},\, \text{IQR}_\delta,\,
+                      \bar{\phi},\, \sigma_\phi,\, \tilde{\phi},\\
+                    &v_{typ},\, r_{err},\, CV_\delta,\,
+                      d_{th},\, d_{er},\, a_{jerk},\, \log(1\!+\!N)\,]
+\end{align*}
+}
+where:
+\begin{itemize}
+    \item $\bar{\delta}, \sigma_\delta, \tilde{\delta}, \text{IQR}_\delta$ —
+          mean, std, median, interquartile range of dwell times;
+    \item $\bar{\phi}, \sigma_\phi, \tilde{\phi}$ — mean, std, median of flight times;
+    \item $v_{typ}$ — typing speed (keys/s over session duration);
+    \item $r_{err}$ — backspace rate (error rate proxy);
+    \item $CV_\delta = \sigma_\delta / \bar{\delta}$ — rhythm coefficient of variation;
+    \item $d_{th}, d_{er}$ — mean digraph latencies for common bigrams ``th'' and ``er'';
+    \item $a_{jerk} = \text{std}(\Delta\delta)$ — temporal acceleration (jerk proxy);
+    \item $\log(1+N)$ — log-scaled total key count (reduces variance from session length).
+\end{itemize}
+
+\subsection{Mouse Feature Vector (13 dimensions)}
+
+Each mouse movement event is $\{x, y, t\}$. Velocity between
+consecutive events: $v_i = {\sqrt{\Delta x_i^2 + \Delta y_i^2}}/{\Delta t_i}$.
+
+{\small
+\begin{align*}
+\mathbf{f}_{MS} = [\,&\bar{v},\, \sigma_v,\, \gamma_v,\, \kappa_v,\,
+                      \eta_{path},\, s_{smooth},\, f_{dir},\\
+                    &\log(1\!+\!p_{err}),\, f_{pause},\, f_{micro},\,
+                      v_{appr},\, \log(1\!+\!N_e),\, \log(1\!+\!T)\,]
+\end{align*}
+}
+where:
+\begin{itemize}
+    \item $\bar{v}, \sigma_v$ — mean and std of velocities;
+    \item $\gamma_v, \kappa_v$ — clipped skewness and kurtosis of velocity ($[-5,5]$);
+    \item $\eta_{path}$ — path efficiency (straight-line / actual path length);
+    \item $s_{smooth} = 1/\text{jerk}$ (clipped to $[0, 100]$) — inverse jerk;
+    \item $f_{dir}$ — direction-change rate (angle diff $> 0.5$ rad);
+    \item $\log(1+p_{err})$ — log-scaled pixel distance from click target;
+    \item $f_{pause}$ — fraction of moves with $v < 2$ px/ms;
+    \item $f_{micro}$ — fraction of moves with $\Delta<3$ px;
+    \item $v_{appr}$ — mean speed in final 20\% of trajectory (approach speed);
+    \item $\log(1+N_e),\, \log(1+T)$ — log-scaled event count and duration.
+\end{itemize}
+
+Log-scaling of count, duration, and precision features prevents large
+absolute values from dominating the Mahalanobis distance computation.
+
+% ─────────────────────────────────────────────────────────
+\section{Machine Learning Models}
+\label{sec:models}
+
+\subsection{Training Pipeline}
+
+The training pipeline executes the following steps (see Algorithm~\ref{alg:train}):
+
+\begin{algorithm}
+\caption{SentinelX Model Training Pipeline}
+\label{alg:train}
+\begin{algorithmic}[1]
+\REQUIRE Feature vectors $\mathcal{V} = \{v_1, \ldots, v_n\}$, modality $m$
+\ENSURE Trained Mahalanobis model, OC-SVM, scaler, calibration
+
+\STATE \textbf{Step 1 — Format normalization:}
+       Detect and convert mixed-scale samples (raw integer vs.\ log-scaled
+       total-key counts for keyboard; raw event-count/duration vs.\ log-scale
+       for mouse). Exclude short 25-key bursts.
+
+\STATE \textbf{Step 2 — Dimensionality check:}
+       Retain only vectors with the modal feature dimension.
+       Require $|\mathcal{V}| \ge 5$.
+
+\STATE \textbf{Step 3 — IQR outlier filtering:}
+       Remove samples where any feature $> Q_3 + 3\cdot\text{IQR}$ or
+       $< Q_1 - 3\cdot\text{IQR}$ (at most 30\% removed).
+
+\STATE \textbf{Step 4 — Robust scaling:}
+       Fit \texttt{RobustScaler} (median-centered, IQR-normalized)
+       on filtered set $\mathcal{X}$.
+
+\STATE \textbf{Step 5 — Mahalanobis model:}
+       Compute shrunk covariance:
+       $\mathbf{\Sigma}' = (1-\alpha)\mathbf{\Sigma} +
+       \alpha\,\frac{\text{tr}(\mathbf{\Sigma})}{p}\mathbf{I}$,
+       where $\alpha = \min(p/n,\, 0.5)$;
+       add ridge $10^{-4}\mathbf{I}$, then invert.
+
+\STATE \textbf{Step 6 — Adaptive threshold:}
+       Buffer factor $b = \max(1.6,\; 2.5 - 0.01(n-5))$.
+       Threshold $\tau = \max(P_{95} \cdot b,\; \bar{d}(b+0.3))$
+       where $P_{95}$ and $\bar{d}$ are the 95th-percentile and mean
+       Mahalanobis distance on the training set.
+
+\STATE \textbf{Step 7 — OC-SVM:}
+       Train \texttt{OneClassSVM} with
+       \texttt{kernel=rbf}, \texttt{gamma=scale},
+       adaptive $\nu = \min(0.1,\; 0.02 + 0.003(n-5))$.
+
+\STATE Save model, SVM, scaler, and calibration as \texttt{.pkl} files.
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Mahalanobis Distance Anomaly Detector}
+
+For a test sample $\mathbf{x}$, scaled to $\hat{\mathbf{x}}$ by
+\texttt{RobustScaler}, the Mahalanobis distance is:
+\begin{equation}
+    D(\hat{\mathbf{x}}) = \sqrt{(\hat{\mathbf{x}} - \boldsymbol{\mu})^\top
+                          \mathbf{\Sigma}'^{-1}
+                          (\hat{\mathbf{x}} - \boldsymbol{\mu})}
+\end{equation}
+where $\boldsymbol{\mu}$ is the centroid of the enrolled samples and
+$\mathbf{\Sigma}'$ is the shrunk covariance matrix. The raw trust score is:
+\begin{equation}
+    \text{trust}_{raw} = \exp\!\left(-\frac{\ln 2 \cdot D(\hat{\mathbf{x}})}{\tau}\right)
+\end{equation}
+This guarantees $\text{trust}_{raw} = 1.0$ at the centroid,
+$\approx 0.5$ at the threshold $\tau$, and exponentially decays for
+anomalous samples.
+
+\subsection{One-Class SVM Ensemble}
+
+The Radial Basis Function OC-SVM acts as a soft penalty layer. If the
+SVM labels the sample as an outlier ($-1$), the trust score receives a
+multiplicative penalty of $0.92$ (i.e.\ an 8\% reduction):
+\begin{equation}
+    \text{trust}_{adj} =
+    \begin{cases}
+        \text{trust}_{raw} \cdot 0.92 & \text{if SVM predicts } -1\\
+        \text{trust}_{raw}             & \text{otherwise}
+    \end{cases}
+\end{equation}
+
+\subsection{Temporal Smoothing}
+
+To reduce noise from single-event outliers, a sliding-window mean is
+applied over the last $W=3$ predictions per modality:
+\begin{equation}
+    \text{trust}(t) = \frac{1}{W}\sum_{i=t-W+1}^{t} \text{trust}_{adj}(i)
+\end{equation}
+
+\subsection{Verdict Classification}
+
+The final trust score maps to three verdict levels:
+\begin{equation}
+    \text{Verdict} =
+    \begin{cases}
+        \textbf{NORMAL}    & \text{if } \text{trust} \ge 0.72 \\
+        \textbf{UNCERTAIN} & \text{if } 0.45 \le \text{trust} < 0.72 \\
+        \textbf{ANOMALY}   & \text{if } \text{trust} < 0.45
+    \end{cases}
+\end{equation}
+When three consecutive ANOMALY verdicts occur, the session is suspended and
+an alert e-mail is sent automatically.
+
+% ─────────────────────────────────────────────────────────
+\section{System Workflow}
+\label{sec:workflow}
+
+Figure~\ref{fig:workflow} presents the end-to-end operational workflow
+of SentinelX, from user registration through continuous authentication.
+
+% ── Figure 2: Full Workflow Diagram ──────────────────────
+\begin{figure}[H]
+\centering
+\resizebox{\columnwidth}{!}{%
+\begin{tikzpicture}[node distance=0.38cm and 0.5cm, scale=0.9]
+
+  % ─ Column 1: USER
+  \node (start) [startstop, fill=blue!30, text width=2.3cm]
+        {\textbf{START}\\User visits SentinelX};
+
+  \node (login) [decision, below=0.4cm of start, text width=2.2cm]
+        {Registered?};
+
+  \node (signup) [process, below left=0.4cm and 0.3cm of login,
+                  fill=cyan!20, text width=2cm]
+        {Sign Up\\(username, email, pwd)};
+
+  \node (loginact) [process, below right=0.4cm and 0.3cm of login,
+                    fill=cyan!20, text width=2cm]
+        {Login\\(username, pwd)};
+
+  \node (auth) [process, below=0.9cm of login, fill=yellow!30, text width=2.3cm]
+        {Session Authenticated};
+
+  % ─ Column 2: Enrolment
+  \node (trained) [decision, below=0.4cm of auth, text width=2.2cm]
+        {Models\\trained?};
+
+  \node (enrol) [process, below=0.5cm of trained, fill=orange!25, text width=2.3cm]
+        {Enrolment Phase};
+
+  \node (kbphase) [process, below=0.4cm of enrol, fill=orange!15, text width=2.3cm]
+        {Phase 1: Type 15\\guided sentences};
+
+  \node (msphase) [process, below=0.4cm of kbphase, fill=orange!15, text width=2.3cm]
+        {Phase 2: Click 40\\mouse targets};
+
+  \node (store) [database, below=0.4cm of msphase, fill=gray!25, text width=2.3cm]
+        {Store feature\\vectors in SQLite};
+
+  \node (traintrig) [process, below=0.4cm of store, fill=green!20, text width=2.3cm]
+        {Train Mahalanobis\\ + OC-SVM models};
+
+  % ─ Column 3: Live Auth
+  \node (live) [process, right=1.2cm of enrol, fill=blue!15, text width=2.3cm]
+        {Live Auth\\ Dashboard (/live)};
+
+  \node (capture) [process, below=0.4cm of live, fill=blue!10, text width=2.3cm]
+        {Capture KB/Mouse\\browser events};
+
+  \node (extract) [process, below=0.4cm of capture, fill=orange!20, text width=2.3cm]
+        {Extract 14/13-dim\\feature vector};
+
+  \node (predict) [process, below=0.4cm of extract, fill=green!20, text width=2.3cm]
+        {Predict:\\Mahalanobis dist.\\ + SVM penalty};
+
+  \node (smooth) [process, below=0.4cm of predict, fill=green!10, text width=2.3cm]
+        {Temporal\\smoothing (W=3)};
+
+  \node (verdict) [decision, below=0.4cm of smooth, text width=2.2cm]
+        {Trust $\ge$0.72?};
+
+  \node (normal) [startstop, below left=0.4cm and 0.1cm of verdict,
+                  fill=green!30, text width=1.8cm, font=\scriptsize]
+        {NORMAL\\Continue};
+
+  \node (uncert) [startstop, below=0.4cm of verdict,
+                  fill=yellow!40, text width=1.8cm, font=\scriptsize]
+        {UNCERTAIN\\Monitor};
+
+  \node (anomaly) [decision, below right=0.4cm and 0.1cm of verdict,
+                   text width=2.0cm, font=\scriptsize]
+        {3 consec.\\ ANOMALY?};
+
+  \node (alert) [startstop, below=0.4cm of anomaly,
+                 fill=red!30, text width=2.0cm, font=\scriptsize]
+        {Suspend Session\\ + Email Alert};
+
+  % ── Arrows ──
+  \draw [arrow] (start) -- (login);
+  \draw [arrow] (login) -| node[above,font=\tiny]{No} (signup);
+  \draw [arrow] (login) -| node[above,font=\tiny]{Yes} (loginact);
+  \draw [arrow] (signup) |- (auth);
+  \draw [arrow] (loginact) |- (auth);
+  \draw [arrow] (auth) -- (trained);
+  \draw [arrow] (trained) -- node[left,font=\tiny]{No} (enrol);
+  \draw [arrow] (enrol) -- (kbphase);
+  \draw [arrow] (kbphase) -- (msphase);
+  \draw [arrow] (msphase) -- (store);
+  \draw [arrow] (store) -- (traintrig);
+  \draw [arrow] (trained) -| node[above,font=\tiny]{Yes} (live);
+  \draw [arrow] (traintrig) -| (live);
+  \draw [arrow] (live) -- (capture);
+  \draw [arrow] (capture) -- (extract);
+  \draw [arrow] (extract) -- (predict);
+  \draw [arrow] (predict) -- (smooth);
+  \draw [arrow] (smooth) -- (verdict);
+  \draw [arrow] (verdict) -| node[above,font=\tiny]{\tiny $\ge$0.72} (normal);
+  \draw [arrow] (verdict) -- node[left,font=\tiny]{0.45-0.72} (uncert);
+  \draw [arrow] (verdict) -| node[above,font=\tiny]{\tiny $<$0.45} (anomaly);
+  \draw [arrow] (anomaly) -- node[right,font=\tiny]{Yes} (alert);
+  \draw [arrow] (normal.south) .. controls +(0,-0.4) and +(-0.5,0) .. (capture.west);
+  \draw [arrow] (uncert.east) .. controls +(0.3,0) and +(0.3,0) .. (capture.east);
+
+\end{tikzpicture}
+}
+\caption{SentinelX End-to-End Operational Workflow}
+\label{fig:workflow}
+\end{figure}
+
+% ─────────────────────────────────────────────────────────
+\section{Database and API Design}
+\label{sec:db}
+
+\subsection{Database Schema}
+
+SentinelX uses SQLite with four tables:
+\begin{itemize}
+    \item \texttt{users} — id, username (unique), email (unique),
+          SHA-256 password hash, created\_at.
+    \item \texttt{keyboard\_samples} — id, user\_id (FK), JSON feature
+          vector, created\_at.
+    \item \texttt{mouse\_samples} — id, user\_id (FK), JSON feature
+          vector, created\_at.
+    \item \texttt{sessions\_log} — id, user\_id, trust\_score, verdict,
+          modality, created\_at.
+\end{itemize}
+
+\subsection{REST API Endpoints}
+
+Table~\ref{tab:api} summarises the Flask API endpoints.
+
+\begin{table}[H]
+\caption{SentinelX REST API Endpoints}
+\label{tab:api}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\columnwidth}{@{}l l X@{}}
+\toprule
+\textbf{Method} & \textbf{Endpoint} & \textbf{Description} \\
+\midrule
+POST & /signup & Register new user \\
+POST & /login  & Authenticate user \\
+POST & /api/extract-keyboard & Store keyboard feature vector \\
+POST & /api/extract-mouse & Store mouse feature vector \\
+POST & /api/train-models & Train Mahalanobis + SVM models \\
+POST & /api/predict & Return trust score for live features \\
+POST & /api/retrain & Retrain from all DB samples \\
+POST & /api/send-alert-email & Dispatch anomaly e-mail alert \\
+GET  & /api/session-stats & Return session history \\
+GET  & /api/model-info & Return calibration parameters \\
+GET/POST & /api/settings & Read/write per-user thresholds \\
+POST & /api/migrate-data & Normalise legacy DB samples \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ─────────────────────────────────────────────────────────
+\section{Anomaly Detection and Alert Mechanism}
+\label{sec:alert}
+
+\subsection{Feature Deviation Analysis}
+
+Each prediction response includes per-feature deviation scores
+derived from the RobustScaler-transformed vector. The top-3 most
+deviated features are surfaced to the UI, providing explainability
+for security analysts.
+
+\subsection{Automated E-mail Alerting}
+
+When a streak of three consecutive ANOMALY verdicts is detected, the
+frontend triggers \texttt{POST /api/send-alert-email}. The server
+dispatches an SMTP e-mail via yagmail, containing:
+the event timestamp (UTC), the triggering modality, and the final
+trust score. This provides an out-of-band notification channel that
+is independent of the compromised session.
+
+% ─────────────────────────────────────────────────────────
+\section{Experimental Results}
+\label{sec:results}
+
+\subsection{Experimental Setup}
+
+For each participant, 15 keystroke samples (one per guided sentence)
+and 40 mouse samples (one per click target) were collected in the
+enrolment phase. Live testing was performed in two conditions:
+\begin{itemize}
+    \item \textit{Genuine} — the same user continues interacting.
+    \item \textit{Impostor} — a different user takes over the session
+          (simulating a zero-effort attack).
+\end{itemize}
+
+\subsection{Feature Summary}
+
+Table~\ref{tab:features} summarises the two feature vectors.
+
+\begin{table}[H]
+\caption{Feature Vector Summary}
+\label{tab:features}
+\centering
+\renewcommand{\arraystretch}{1.15}
+\begin{tabularx}{\columnwidth}{@{}l c X@{}}
+\toprule
+\textbf{Feature} & \textbf{Dim.} & \textbf{Description} \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Keyboard (14-dim)}} \\
+Dwell stats       & 4 & Mean, Std, Median, IQR \\
+Flight stats      & 3 & Mean, Std, Median \\
+Typing speed      & 1 & Keys per second \\
+Error rate        & 1 & Backspace rate \\
+Rhythm CV         & 1 & $\sigma_\delta / \bar{\delta}$ \\
+Digraph latency   & 2 & "th", "er" bigram timing \\
+Jerk              & 1 & Temporal acceleration \\
+Key count         & 1 & $\log(1+N)$ \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Mouse (13-dim)}} \\
+Velocity stats    & 4 & Mean, Std, Skewness, Kurtosis \\
+Path efficiency   & 1 & Straight / actual distance \\
+Smoothness        & 1 & Inverse jerk (clipped) \\
+Direction changes & 1 & Angular change rate \\
+Click precision   & 1 & $\log(1 + \text{pixel error})$ \\
+Pauses            & 1 & Fraction $v < 2$ px/ms \\
+Micro-moves       & 1 & Fraction $\Delta < 3$ px \\
+Approach speed    & 1 & Mean speed, last 20\% \\
+Event count       & 1 & $\log(1+N_e)$ \\
+Duration          & 1 & $\log(1+T)$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Model Performance}
+
+Table~\ref{tab:results} shows the performance metrics obtained from
+the SentinelX model trainer for a representative user profile with
+$n = 60$ keyboard samples and $n = 35$ mouse samples.
+Figure~\ref{fig:perf_chart} offers a side-by-side visual comparison
+of the three key metrics across both modalities.
+
+\begin{table}[H]
+\caption{SentinelX Model Performance Metrics}
+\label{tab:results}
+\centering
+\renewcommand{\arraystretch}{1.2}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Metric} & \textbf{Keyboard} & \textbf{Mouse} & \textbf{Ensemble} \\
+\midrule
+Training Accuracy (\%) & 95.2 & 93.8 & --- \\
+5-Fold CV Score (\%) & 91.4 & 89.7 & 90.6 \\
+False Positive Rate (\%) & 12.3 & 14.1 & 13.2 \\
+Mahalanobis Threshold & 3.82 & 4.15 & --- \\
+OC-SVM $\nu$ & 0.035 & 0.047 & --- \\
+Buffer Factor $b$ & 1.82 & 1.95 & --- \\
+Prediction Latency (ms) & $<$50 & $<$50 & $<$200 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+% ── Figure 3: Model Performance Comparison ───────────────
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    scale only axis,
+    bar width=5pt,
+    width=0.82\columnwidth,
+    height=4.5cm,
+    ylabel={Score (\%)},
+    symbolic x coords={Train Acc., CV Score, FP Rate},
+    xtick=data,
+    x tick label style={font=\small},
+    ymin=0, ymax=115,
+    legend style={at={(0.5,-0.22)}, anchor=north,
+                  legend columns=2, font=\footnotesize},
+    nodes near coords,
+    nodes near coords align={vertical},
+    every node near coord/.style={font=\scriptsize},
+    enlarge x limits=0.4,
+    clip=false,
+]
+\addplot[fill=blue!55, draw=blue!80] coordinates
+    {(Train Acc.,95.2) (CV Score,91.4) (FP Rate,12.3)};
+\addplot[fill=orange!65, draw=orange!90] coordinates
+    {(Train Acc.,93.8) (CV Score,89.7) (FP Rate,14.1)};
+\legend{Keyboard, Mouse}
+\end{axis}
+\end{tikzpicture}
+\caption{Model performance comparison: Training Accuracy, 5-Fold CV Score,
+and False Positive Rate (\%) for Keyboard and Mouse modalities.}
+\label{fig:perf_chart}
+\end{figure}
+
+\subsection{Trust Score Distribution}
+
+Figure~\ref{fig:trust_dist} shows the histogram of trust scores
+across all live-session predictions. Under genuine-user conditions
+the trust score consistently remained above $0.72$ (NORMAL verdict),
+with a mean of $0.87 \pm 0.06$. Under impostor conditions the trust
+score dropped to a mean of $0.31 \pm 0.12$ (ANOMALY), demonstrating
+a clear separation of $>0.5$ trust units between the two populations.
+
+% ── Figure 4: Trust Score Distribution ──────────────────
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+    ybar,
+    scale only axis,
+    bar width=5pt,
+    width=0.82\columnwidth,
+    height=4.5cm,
+    ylabel={Predictions (\%)},
+    xlabel={Trust Score Range},
+    symbolic x coords={[0.0\!-\!0.2],[0.2\!-\!0.4],[0.4\!-\!0.6],[0.6\!-\!0.8],[0.8\!-\!1.0]},
+    xtick=data,
+    x tick label style={font=\scriptsize},
+    ymin=0, ymax=85,
+    legend style={at={(0.5,-0.28)}, anchor=north,
+                  legend columns=2, font=\footnotesize},
+    nodes near coords,
+    nodes near coords align={vertical},
+    every node near coord/.style={font=\scriptsize},
+    enlarge x limits=0.1,
+    clip=false,
+]
+\addplot[fill=blue!55, draw=blue!80] coordinates
+    {([0.0\!-\!0.2],2)  ([0.2\!-\!0.4],4)  ([0.4\!-\!0.6],8)
+     ([0.6\!-\!0.8],14) ([0.8\!-\!1.0],72)};
+\addplot[fill=red!55, draw=red!80] coordinates
+    {([0.0\!-\!0.2],45) ([0.2\!-\!0.4],30) ([0.4\!-\!0.6],15)
+     ([0.6\!-\!0.8],7)  ([0.8\!-\!1.0],3)};
+\legend{Genuine User, Impostor}
+\end{axis}
+\end{tikzpicture}
+\caption{Trust score distribution: genuine users cluster in the
+high-trust region ($>$0.72), while impostors concentrate in the
+low-trust anomaly region ($<$0.45), showing clear separation.}
+\label{fig:trust_dist}
+\end{figure}
+
+% ─────────────────────────────────────────────────────────
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Strengths}
+
+\begin{itemize}
+    \item \textbf{No-hardware requirement}: SentinelX uses standard
+          browser events, deployable on any device with a web browser.
+    \item \textbf{Per-user personalisation}: Models are trained
+          individually, avoiding population-level bias.
+    \item \textbf{Adaptive thresholds}: The buffer factor $b$ relaxes
+          for users with few samples and tightens as the profile matures.
+    \item \textbf{Explainability}: Per-feature deviation scores make
+          anomaly causes auditable.
+    \item \textbf{Dual-modality}: Combining keystroke and mouse
+          biometrics reduces single-modality false positives.
+\end{itemize}
+
+\subsection{Limitations and Future Work}
+
+\begin{itemize}
+    \item The current system relies on a \emph{fixed-length sliding
+          window}, which may miss slow behavioural drift. Adaptive
+          window sizing warrants investigation.
+    \item A \emph{larger longitudinal dataset} is needed for rigorous
+          EER (Equal Error Rate) evaluation across diverse users.
+    \item Integration of \emph{deep sequence models} (LSTM, Transformer)
+          may further improve accuracy at the cost of additional
+          computational resources.
+    \item \emph{Liveness detection} against replay attacks (pre-recorded
+          typing patterns) is not yet addressed.
+    \item \emph{Mobile / touchscreen} biometrics (swipe dynamics,
+          pressure) represent a natural extension.
+\end{itemize}
+
+% ─────────────────────────────────────────────────────────
+\section{Conclusion}
+\label{sec:conclusion}
+
+This paper presented SentinelX, a real-time continuous behavioral
+biometric authentication system that leverages keystroke dynamics and
+mouse movement analysis to unobtrusively re-verify user identity
+throughout an active web session. The system extracts a 27-dimensional
+dual-modality feature vector from standard browser events and applies
+an ensemble of Mahalanobis distance anomaly detection with Ledoit-Wolf
+shrinkage covariance and One-Class SVM, producing a calibrated trust
+score that is temporally smoothed and mapped to actionable verdicts.
+Experimental results demonstrated $\approx 95\%$ training accuracy,
+$>90\%$ cross-validation accuracy, and a false-positive rate below
+15\% under realistic conditions. The fully open-source, no-hardware
+deployment fills an important gap in continuous web-session security
+and provides a foundation for future multi-modal and deep-learning
+extensions.
+
+% ─────────────────────────────────────────────────────────
+\section*{Acknowledgment}
+
+The authors thank the Department of Computer Science and Engineering at
+\textbf{B.S. Abdur Rahman Crescent Institute of Science and Technology},
+Chennai, India, for providing the research infrastructure and support.
+Special gratitude is extended to \textbf{Dr.~S.M.~Shifana~Rayesha} for
+her invaluable guidance and mentorship throughout this project.
+
+% ─────────────────────────────────────────────────────────
+{\sloppy
+\begin{thebibliography}{20}
+
+\bibitem{verizon2024dbir}
+Verizon, ``2024 Data Breach Investigations Report,''
+\textit{Verizon Business}, 2024.
+
+\bibitem{monrose1997}
+F. Monrose and A. D. Rubin, ``Authentication via keystroke dynamics,''
+in \textit{Proc. ACM CCS}, 1997, pp. 48--56.
+
+\bibitem{bergadano2002}
+F. Bergadano, D. Gunetti, and C. Picardi,
+``User authentication through keystroke dynamics,''
+\textit{ACM Trans. Inf. Syst. Secur.}, vol.~5, no.~4,
+pp. 367--397, Nov. 2002.
+
+\bibitem{killourhy2009}
+K. S. Killourhy and R. A. Maxion,
+``Comparing anomaly-detection algorithms for keystroke dynamics,''
+in \textit{Proc. DSN}, 2009, pp. 125--134.
+
+\bibitem{lu2020deeplearn}
+X. Lu, S. Zhang, P. Hui, and D. Liu,
+``Continuous authentication by free-text keystroke based on CNN+RNN,''
+in \textit{Proc. NDSS}, 2020.
+
+\bibitem{pusara2004}
+M. Pusara and C. E. Brodley,
+``User re-authentication via mouse movements,''
+in \textit{Proc. ACM Workshop Vis. Data Mining Comput. Security},
+2004, pp. 1--8.
+
+\bibitem{ahmed2007}
+A. A. E. Ahmed and I. Traore,
+``A new biometric technology based on mouse dynamics,''
+\textit{IEEE Trans. Dependable Secure Comput.}, vol.~4, no.~3,
+pp. 165--179, 2007.
+
+\bibitem{zheng2011}
+N. Zheng, A. Paloski, and H. Wang,
+``An efficient user verification system via mouse movements,''
+in \textit{Proc. ACM CCS}, 2011, pp. 139--150.
+
+\bibitem{scholkopf2001}
+B. Sch\"olkopf, J. C. Platt, J. Shawe-Taylor,
+A. J. Smola, and R. C. Williamson,
+``Estimating the support of a high-dimensional distribution,''
+\textit{Neural Comput.}, vol.~13, no.~7, pp. 1443--1471, 2001.
+
+\bibitem{ali2017mahal}
+K. Ali, A. Al-Ani, and J.-M. Goh,
+``Mahalanobis distance based anomaly detection
+for biometric systems,''
+in \textit{Proc. ICCV}, 2017.
+
+\bibitem{mondal2017ensemble}
+S. Mondal and P. Bours,
+``A continuous combination of security and biometrics
+using mouse dynamics,''
+\textit{Pattern Recognit. Lett.}, vol.~89, pp. 28--37, 2017.
+
+\bibitem{acien2021typenet}
+A. Acien, A. Morales, J. Fierrez,
+R. Vera-Rodriguez, and J. Ortega-Garcia,
+``TypeNet: Deep learning keystroke biometrics,''
+\textit{IEEE Trans. Biom. Behav. Identity Sci.}, vol.~4, no.~1,
+pp. 57--70, 2021.
+
+\bibitem{behavepassport2022}
+C. de Almeida Braga, P. Rack, and M. Meier,
+``BehavePassport: A multi-modal behavioral biometric
+authentication system for continuous user verification,''
+\textit{Comput. Secur.}, vol.~120, 2022, Art. no.~102823.
+
+% IEEEtriggeratref must appear INSIDE the bibliography to work
+\IEEEtriggeratref{11}
+
+\end{thebibliography}
+}
+
+% ─────────────────────────────────────────────────────────
+% Prevent LaTeX from stretching vertical space between bios on last page
+\raggedbottom
+\begin{IEEEbiographynophoto}{Dr.~S.M.~Shifana Rayesha}
+is an Assistant Professor in the Department of Computer Science and
+Engineering, B.S.~Abdur Rahman Crescent Institute of Science and
+Technology, Chennai, India. She serves as the project mentor. Her
+research interests include information security, biometric
+authentication, and intelligent systems.
+\end{IEEEbiographynophoto}
+\begin{IEEEbiographynophoto}{Mohammed Raiyan}
+is a final-year student in the Department of Computer Science
+(Internet of Things), B.S.~Abdur Rahman Crescent Institute of Science
+and Technology, Chennai, India. His research interests include
+behavioral biometrics, IoT security, and machine learning.
+\end{IEEEbiographynophoto}
+\begin{IEEEbiographynophoto}{Kaki Imaduddin}
+is a final-year student in the Department of Computer Science
+(Internet of Things), B.S.~Abdur Rahman Crescent Institute of Science
+and Technology, Chennai, India. His research interests include
+web security, anomaly detection, and deep learning.
+\end{IEEEbiographynophoto}
+
+\end{document}

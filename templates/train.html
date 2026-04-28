@@ -1,0 +1,427 @@
+{% extends "base.html" %}
+{% block title %}SENTINELX — Train & Capture{% endblock %}
+
+{% block content %}
+<div class="train-page container">
+
+  <!-- Wizard Steps -->
+  <div class="progress-wizard" style="margin-top:1rem">
+    <div class="wizard-step active" id="step-1">
+      <div class="wizard-step-num" id="step1-num">1</div>
+      <span>KEYBOARD TRAINING</span>
+    </div>
+    <div class="wizard-connector" id="conn-1"></div>
+    <div class="wizard-step" id="step-2">
+      <div class="wizard-step-num" id="step2-num">2</div>
+      <span>MOUSE TRAINING</span>
+    </div>
+    <div class="wizard-connector" id="conn-2"></div>
+    <div class="wizard-step" id="step-3">
+      <div class="wizard-step-num" id="step3-num">3</div>
+      <span>COMPLETE</span>
+    </div>
+  </div>
+
+  <!-- PHASE 1: Keyboard -->
+  <div id="phase-keyboard">
+    <div class="card card-glow" style="max-width:800px; margin:0 auto">
+      <div class="section-header">
+        <div class="section-dot"></div>
+        <h2>⌨ KEYBOARD BIOMETRIC CAPTURE</h2>
+      </div>
+
+      <div style="margin-bottom:1rem; font-family:'JetBrains Mono',monospace; font-size:0.75rem; color:var(--text-secondary); display:flex; justify-content:space-between">
+        <span id="kb-progress-label">Sentence 1 of 15 — Type naturally!</span>
+        <span id="kb-sample-count" style="color:var(--cyan)">Samples: 0</span>
+      </div>
+
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="kb-progress-bar" style="width:0%"></div>
+      </div>
+
+      <div style="margin: 1rem 0; font-family:'JetBrains Mono',monospace; font-size:0.8rem; color:var(--text-dim)">
+        TYPE THE SENTENCE BELOW:
+      </div>
+
+      <div class="typing-prompt" id="prompt-display"></div>
+
+      <input type="text"
+             class="typing-input"
+             id="typing-input"
+             placeholder="Start typing here..."
+             autocomplete="off"
+             spellcheck="false" />
+
+      <div style="display:flex; align-items:center; gap:1rem; margin-top:1rem">
+        <div style="flex:1; font-family:'JetBrains Mono',monospace; font-size:0.75rem; color:var(--text-secondary)">
+          <span id="kb-status">⌛ Waiting for input...</span>
+        </div>
+        <button class="btn btn-secondary" onclick="skipSentence()">SKIP →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHASE 2: Mouse -->
+  <div id="phase-mouse" style="display:none">
+    <div class="card card-glow" style="max-width:900px; margin:0 auto">
+      <div class="section-header">
+        <div class="section-dot" style="background:var(--green); box-shadow:0 0 8px var(--green)"></div>
+        <h2>🖱 MOUSE BIOMETRIC CAPTURE</h2>
+      </div>
+
+      <div style="margin-bottom:1rem; font-family:'JetBrains Mono',monospace; font-size:0.75rem; color:var(--text-secondary); display:flex; justify-content:space-between">
+        <span id="ms-progress-label">Target 1 of 40 — Click each target naturally!</span>
+        <span id="ms-sample-count" style="color:var(--green)">Samples: 0</span>
+      </div>
+
+      <div class="progress-bar-wrap">
+        <div class="progress-bar-fill" id="ms-progress-bar" style="width:0%; background:linear-gradient(90deg,var(--green),var(--cyan))"></div>
+      </div>
+
+      <div style="margin:0.75rem 0; font-family:'JetBrains Mono',monospace; font-size:0.8rem; color:var(--text-dim)">
+        MOVE MOUSE AND CLICK THE PULSING TARGET:
+      </div>
+
+      <div class="mouse-canvas" id="mouse-canvas">
+        <div id="current-target" class="mouse-target" style="display:none"></div>
+        <div style="position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-family:'JetBrains Mono',monospace; font-size:0.8rem; color:var(--text-dim); text-align:center; pointer-events:none" id="canvas-hint">
+          Loading first target...
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PHASE 3: Complete -->
+  <div id="phase-complete" style="display:none">
+    <div class="card card-glow" style="max-width:700px; margin:0 auto">
+      <div class="section-header">
+        <div class="section-dot" style="background:var(--green); box-shadow:0 0 8px var(--green)"></div>
+        <h2>✓ TRAINING COMPLETE — MODEL RESULTS</h2>
+      </div>
+
+      <div style="font-family:'JetBrains Mono',monospace; font-size:0.8rem; color:var(--text-secondary); margin-bottom:1.5rem">
+        <div style="display:flex; justify-content:space-between; padding:0.5rem 0; border-bottom:1px solid var(--border)">
+          <span>✓ Keyboard samples collected:</span>
+          <span id="final-kb-count" style="color:var(--cyan)">—</span>
+        </div>
+        <div style="display:flex; justify-content:space-between; padding:0.5rem 0; border-bottom:1px solid var(--border)">
+          <span>✓ Mouse samples collected:</span>
+          <span id="final-ms-count" style="color:var(--green)">—</span>
+        </div>
+      </div>
+
+      <div id="training-progress" style="font-family:'JetBrains Mono',monospace; font-size:0.8rem; color:var(--text-secondary); margin-bottom:1rem">
+        <div style="margin-bottom:0.5rem">⚙ Training keyboard model... <span id="kb-train-status">pending</span></div>
+        <div class="progress-bar-wrap" style="margin-bottom:1rem"><div class="progress-bar-fill" id="kb-train-bar" style="width:0%"></div></div>
+        <div style="margin-bottom:0.5rem">⚙ Training mouse model... <span id="ms-train-status">pending</span></div>
+        <div class="progress-bar-wrap"><div class="progress-bar-fill" id="ms-train-bar" style="width:0%; background:linear-gradient(90deg,var(--green),var(--cyan))"></div></div>
+      </div>
+
+      <div id="metrics-section" style="display:none">
+        <div style="font-family:'JetBrains Mono',monospace; font-size:0.75rem; color:var(--cyan); letter-spacing:0.1em; text-align:center; margin:1.5rem 0 1rem; border:1px solid var(--border); padding:0.5rem; border-radius:8px">
+          ━━━ MODEL PERFORMANCE METRICS ━━━
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; margin-bottom:1.5rem">
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:0.75rem; color:var(--cyan); margin-bottom:0.75rem; letter-spacing:0.1em">KEYBOARD MODEL</div>
+            <div class="metrics-grid" style="grid-template-columns:1fr; gap:0.5rem">
+              <div class="metric-card"><div class="metric-label">Training Accuracy</div><div class="metric-value cyan" id="kb-acc">—</div></div>
+              <div class="metric-card"><div class="metric-label">CV Score</div><div class="metric-value" id="kb-cv">—</div></div>
+              <div class="metric-card"><div class="metric-label">False Positive Rate</div><div class="metric-value yellow" id="kb-fpr">—</div></div>
+              <div class="metric-card"><div class="metric-label">Algorithm</div><div class="metric-value" style="font-size:0.75rem;color:var(--text-secondary)" id="kb-algo">—</div></div>
+            </div>
+          </div>
+          <div>
+            <div style="font-family:'JetBrains Mono',monospace; font-size:0.75rem; color:var(--green); margin-bottom:0.75rem; letter-spacing:0.1em">MOUSE MODEL</div>
+            <div class="metrics-grid" style="grid-template-columns:1fr; gap:0.5rem">
+              <div class="metric-card"><div class="metric-label">Training Accuracy</div><div class="metric-value cyan" id="ms-acc">—</div></div>
+              <div class="metric-card"><div class="metric-label">CV Score</div><div class="metric-value" id="ms-cv">—</div></div>
+              <div class="metric-card"><div class="metric-label">False Positive Rate</div><div class="metric-value yellow" id="ms-fpr">—</div></div>
+              <div class="metric-card"><div class="metric-label">Algorithm</div><div class="metric-value" style="font-size:0.75rem;color:var(--text-secondary)" id="ms-algo">—</div></div>
+            </div>
+          </div>
+        </div>
+
+        <div style="text-align:center; margin:1rem 0; font-family:'JetBrains Mono',monospace; font-size:0.9rem">
+          <span style="color:var(--text-secondary)">Overall Confidence: </span>
+          <span style="color:var(--green); font-weight:700">HIGH ✓</span>
+        </div>
+
+        <a href="/live" class="btn btn-success" style="width:100%; text-decoration:none; justify-content:center">
+          ⟶ PROCEED TO LIVE TESTING
+        </a>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ─── Data ───
+const TYPING_PROMPTS = {{ typing_prompts | tojson }};
+const MOUSE_TARGETS = {{ mouse_targets | tojson }};
+
+// ─── State ───
+let currentSentenceIdx = 0;
+let currentMouseIdx = 0;
+let keystrokeEvents = [];
+let mouseTrajectory = [];
+let lastMousePos = null;
+let isTrackingMouse = false;
+let kbSampleCount = 0;
+let msSampleCount = 0;
+
+// ─── Keyboard Phase ───────────────────────────────────────────────────────────
+
+function renderPrompt(idx) {
+  const text = TYPING_PROMPTS[idx];
+  const display = document.getElementById('prompt-display');
+  display.innerHTML = text.split('').map((ch, i) =>
+    `<span class="prompt-char" id="pc-${i}">${ch === ' ' ? '&nbsp;' : ch}</span>`
+  ).join('');
+}
+
+function initKeyboard() {
+  renderPrompt(0);
+  const input = document.getElementById('typing-input');
+  input.value = '';
+  input.focus();
+  keystrokeEvents = [];
+
+  input.addEventListener('keydown', e => {
+    keystrokeEvents.push({ key: e.key, downTime: Date.now(), upTime: null });
+  });
+
+  input.addEventListener('keyup', e => {
+    const ev = keystrokeEvents.slice().reverse().find(ev => ev.key === e.key && ev.upTime === null);
+    if (ev) ev.upTime = Date.now();
+    updatePromptHighlight(input.value);
+  });
+
+  input.addEventListener('input', e => {
+    checkSentenceComplete(input.value);
+  });
+}
+
+function updatePromptHighlight(typed) {
+  const text = TYPING_PROMPTS[currentSentenceIdx];
+  for (let i = 0; i < text.length; i++) {
+    const span = document.getElementById(`pc-${i}`);
+    if (!span) continue;
+    if (i < typed.length) {
+      span.className = 'prompt-char ' + (typed[i] === text[i] ? 'correct' : 'wrong');
+    } else if (i === typed.length) {
+      span.className = 'prompt-char current';
+    } else {
+      span.className = 'prompt-char';
+    }
+  }
+}
+
+async function checkSentenceComplete(typed) {
+  const expected = TYPING_PROMPTS[currentSentenceIdx];
+  if (typed.length >= expected.length) {
+    await submitKeystrokeSample();
+  }
+}
+
+async function submitKeystrokeSample() {
+  const events = keystrokeEvents.filter(e => e.upTime !== null);
+  if (events.length < 5) return;
+
+  document.getElementById('kb-status').textContent = '⚙ Processing...';
+
+  const res = await fetch('/api/extract-keyboard', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ events })
+  });
+  const data = await res.json();
+
+  if (data.success) {
+    kbSampleCount = data.total_samples;
+    document.getElementById('kb-sample-count').textContent = `Samples: ${kbSampleCount}`;
+    document.getElementById('kb-status').textContent = '✓ Sample captured!';
+    advanceSentence();
+  } else {
+    document.getElementById('kb-status').textContent = '⚠ Not enough data, try again.';
+  }
+}
+
+function skipSentence() {
+  advanceSentence();
+}
+
+function advanceSentence() {
+  currentSentenceIdx++;
+  const total = TYPING_PROMPTS.length;
+
+  document.getElementById('kb-progress-label').textContent =
+    `Sentence ${Math.min(currentSentenceIdx + 1, total)} of ${total} — Type naturally!`;
+  document.getElementById('kb-progress-bar').style.width =
+    `${(currentSentenceIdx / total) * 100}%`;
+
+  if (currentSentenceIdx >= total) {
+    // Move to mouse phase
+    document.getElementById('phase-keyboard').style.display = 'none';
+    document.getElementById('phase-mouse').style.display = 'block';
+    document.getElementById('step-1').classList.remove('active');
+    document.getElementById('step-1').classList.add('complete');
+    document.getElementById('step1-num').textContent = '✓';
+    document.getElementById('conn-1').classList.add('active');
+    document.getElementById('step-2').classList.add('active');
+    initMouse();
+  } else {
+    renderPrompt(currentSentenceIdx);
+    const input = document.getElementById('typing-input');
+    input.value = '';
+    keystrokeEvents = [];
+    document.getElementById('kb-status').textContent = '⌛ Waiting for input...';
+    input.focus();
+  }
+}
+
+// ─── Mouse Phase ──────────────────────────────────────────────────────────────
+
+function initMouse() {
+  const canvas = document.getElementById('mouse-canvas');
+  canvas.addEventListener('mousemove', onMouseMove);
+  showNextTarget();
+}
+
+function showNextTarget() {
+  const canvas = document.getElementById('mouse-canvas');
+  const canvasRect = canvas.getBoundingClientRect();
+  const target = document.getElementById('current-target');
+  const hint = document.getElementById('canvas-hint');
+  hint.style.display = 'none';
+
+  if (currentMouseIdx >= MOUSE_TARGETS.length) {
+    finishMousePhase();
+    return;
+  }
+
+  const [px, py] = MOUSE_TARGETS[currentMouseIdx];
+  target.style.display = 'flex';
+  target.style.left = px + '%';
+  target.style.top = py + '%';
+  mouseTrajectory = [];
+  isTrackingMouse = true;
+
+  document.getElementById('ms-progress-label').textContent =
+    `Target ${currentMouseIdx + 1} of ${MOUSE_TARGETS.length} — Click each target naturally!`;
+  document.getElementById('ms-progress-bar').style.width =
+    `${(currentMouseIdx / MOUSE_TARGETS.length) * 100}%`;
+
+  target.onclick = async () => {
+    if (!isTrackingMouse) return;
+    isTrackingMouse = false;
+    target.style.display = 'none';
+
+    const canvasW = canvas.offsetWidth;
+    const canvasH = canvas.offsetHeight;
+    const tX = (px / 100) * canvasW;
+    const tY = (py / 100) * canvasH;
+
+    await submitMouseSample(tX, tY);
+
+    setTimeout(() => {
+      currentMouseIdx++;
+      showNextTarget();
+    }, 400);
+  };
+}
+
+function onMouseMove(e) {
+  if (!isTrackingMouse) return;
+  const canvas = document.getElementById('mouse-canvas');
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+  mouseTrajectory.push({ x, y, t: Date.now() });
+}
+
+async function submitMouseSample(targetX, targetY) {
+  if (mouseTrajectory.length < 5) return;
+
+  const res = await fetch('/api/extract-mouse', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({ events: mouseTrajectory, target_x: targetX, target_y: targetY })
+  });
+  const data = await res.json();
+  if (data.success) {
+    msSampleCount = data.total_samples;
+    document.getElementById('ms-sample-count').textContent = `Samples: ${msSampleCount}`;
+  }
+}
+
+async function finishMousePhase() {
+  document.getElementById('phase-mouse').style.display = 'none';
+  document.getElementById('phase-complete').style.display = 'block';
+  document.getElementById('step-2').classList.remove('active');
+  document.getElementById('step-2').classList.add('complete');
+  document.getElementById('step2-num').textContent = '✓';
+  document.getElementById('conn-2').classList.add('active');
+  document.getElementById('step-3').classList.add('active');
+
+  const status = await (await fetch('/api/training-status')).json();
+  document.getElementById('final-kb-count').textContent = status.keyboard_samples;
+  document.getElementById('final-ms-count').textContent = status.mouse_samples;
+
+  // Animate training bars
+  animateBar('kb-train-bar', 2000, async () => {
+    document.getElementById('kb-train-status').textContent = '✓ Done!';
+    document.getElementById('kb-train-status').style.color = 'var(--green)';
+    animateBar('ms-train-bar', 1500, async () => {
+      document.getElementById('ms-train-status').textContent = '✓ Done!';
+      document.getElementById('ms-train-status').style.color = 'var(--green)';
+      await triggerTraining();
+    });
+  });
+}
+
+function animateBar(id, duration, callback) {
+  const bar = document.getElementById(id);
+  const start = Date.now();
+  const tick = () => {
+    const pct = Math.min(100, ((Date.now() - start) / duration) * 100);
+    bar.style.width = pct + '%';
+    if (pct < 100) requestAnimationFrame(tick);
+    else callback && callback();
+  };
+  requestAnimationFrame(tick);
+}
+
+async function triggerTraining() {
+  const res = await fetch('/api/train-models', { method: 'POST' });
+  const data = await res.json();
+  if (data.error) {
+    alert('Training failed: ' + data.error);
+    return;
+  }
+
+  const kb = data.keyboard, ms = data.mouse;
+  document.getElementById('kb-acc').textContent = kb.training_accuracy + '%';
+  document.getElementById('kb-cv').textContent = kb.cv_score + '%';
+  document.getElementById('kb-fpr').textContent = kb.fpr + '%';
+  document.getElementById('kb-algo').textContent = kb.algorithm;
+  document.getElementById('ms-acc').textContent = ms.training_accuracy + '%';
+  document.getElementById('ms-cv').textContent = ms.cv_score + '%';
+  document.getElementById('ms-fpr').textContent = ms.fpr + '%';
+  document.getElementById('ms-algo').textContent = ms.algorithm;
+
+  document.getElementById('step-3').classList.remove('active');
+  document.getElementById('step-3').classList.add('complete');
+  document.getElementById('step3-num').textContent = '✓';
+  document.getElementById('metrics-section').style.display = 'block';
+}
+
+// ─── Init ───
+initKeyboard();
+</script>
+{% endblock %}

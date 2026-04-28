@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SentinelX Architecture Diagram</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Inter', 'Segoe UI', Arial, sans-serif;
+    background: #ffffff;
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    min-height: 100vh;
+    padding: 30px;
+  }
+
+  .diagram-container {
+    width: 960px;
+    position: relative;
+  }
+
+  /* ── Title Banner ────────────────────────────── */
+  .title-banner {
+    text-align: center;
+    margin-bottom: 28px;
+  }
+  .title-banner h1 {
+    display: inline-block;
+    font-size: 19px;
+    font-weight: 700;
+    color: #1a1a2e;
+    padding: 12px 36px;
+    border: 2.5px solid #1a1a2e;
+    border-radius: 18px;
+    background: #f0f4ff;
+    letter-spacing: 0.3px;
+    box-shadow: 2px 3px 0px #c8d0e0;
+  }
+
+  /* ── Main Layout ─────────────────────────────── */
+  .main-layout {
+    display: grid;
+    grid-template-columns: 200px 420px 220px;
+    gap: 24px;
+    align-items: start;
+  }
+
+  /* ── Section Labels ──────────────────────────── */
+  .section-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #444;
+    margin-bottom: 8px;
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Module Box Base ─────────────────────────── */
+  .module {
+    border: 1.8px solid #333;
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    position: relative;
+  }
+  .module h3 {
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 6px;
+    color: #1a1a2e;
+    line-height: 1.35;
+  }
+  .module ul {
+    list-style: disc;
+    padding-left: 16px;
+    font-size: 10.5px;
+    color: #333;
+    line-height: 1.6;
+  }
+  .module p {
+    font-size: 10.5px;
+    color: #333;
+    line-height: 1.55;
+    text-align: center;
+  }
+
+  /* ── Dashed Section Borders ──────────────────── */
+  .section-group {
+    border: 1.8px dashed #888;
+    border-radius: 10px;
+    padding: 14px 12px 10px;
+    position: relative;
+  }
+
+  /* ── Color Themes ────────────────────────────── */
+  .bg-green-light   { background: #d5ecd5; }
+  .bg-blue-light    { background: #cfe2f3; }
+  .bg-yellow-light  { background: #fff3c4; }
+  .bg-orange-light  { background: #fde4c8; }
+  .bg-gray-light    { background: #e2e2e2; }
+  .bg-gray-blue     { background: #c9d6e5; }
+  .bg-teal-light    { background: #d0ece7; }
+  .bg-purple-light  { background: #e8dff5; }
+
+  /* ── Database Cylinder ───────────────────────── */
+  .db-cylinder {
+    position: relative;
+    border: 1.8px solid #333;
+    border-radius: 6px;
+    padding: 20px 14px 12px;
+    background: #e2e2e2;
+    margin-bottom: 14px;
+    text-align: center;
+  }
+  .db-cylinder::before {
+    content: '';
+    position: absolute;
+    top: -12px;
+    left: -2px;
+    right: -2px;
+    height: 24px;
+    background: #d0d0d0;
+    border: 1.8px solid #333;
+    border-radius: 50%;
+    z-index: 1;
+  }
+  .db-cylinder::after {
+    content: '';
+    position: absolute;
+    bottom: -1px;
+    left: -2px;
+    right: -2px;
+    height: 24px;
+    background: #e2e2e2;
+    border-left: 1.8px solid #333;
+    border-right: 1.8px solid #333;
+    border-bottom: 1.8px solid #333;
+    border-radius: 0 0 50% 50%;
+    z-index: 0;
+  }
+  .db-cylinder h3 {
+    position: relative;
+    z-index: 2;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 6px;
+    color: #1a1a2e;
+  }
+  .db-cylinder ul {
+    position: relative;
+    z-index: 2;
+    list-style: disc;
+    padding-left: 16px;
+    font-size: 10.5px;
+    color: #333;
+    line-height: 1.6;
+    text-align: left;
+  }
+
+  /* ── SVG Arrows Layer ────────────────────────── */
+  .arrows-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* ── Center Column Vertical Flow ─────────────── */
+  .center-flow .module + .module::before {
+    content: '▼';
+    display: block;
+    text-align: center;
+    font-size: 18px;
+    color: #555;
+    margin: -18px 0 4px;
+    line-height: 1;
+  }
+
+  /* ── Arrow Connectors (CSS) ──────────────────── */
+  .arrow-down {
+    text-align: center;
+    font-size: 20px;
+    color: #444;
+    line-height: 1;
+    margin: -4px 0 -2px;
+  }
+
+  .arrow-right-label {
+    position: absolute;
+    font-size: 9px;
+    color: #666;
+    font-style: italic;
+  }
+
+  /* ── Responsive print ────────────────────────── */
+  @media print {
+    body { padding: 10px; }
+    .diagram-container { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<div class="diagram-container" id="diagram">
+
+  <!-- ════ TITLE ════ -->
+  <div class="title-banner">
+    <h1>SentinelX – Behavioral Biometric Authentication System</h1>
+  </div>
+
+  <!-- ════ MAIN GRID ════ -->
+  <div class="main-layout">
+
+    <!-- ──────────── LEFT COLUMN ──────────── -->
+    <div class="left-col">
+      <div class="section-label">Input Layer</div>
+
+      <!-- User Input Capture -->
+      <div class="section-group" style="margin-bottom: 20px;">
+        <div class="module bg-green-light">
+          <h3>User Input Capture<br>(Browser JS)</h3>
+          <ul>
+            <li>Keyboard Event Listener</li>
+            <li>Mouse Movement Tracker</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Arrow down -->
+      <div style="display:flex; flex-direction:column; align-items:center; margin: -8px 0 6px;">
+        <svg width="24" height="30"><line x1="12" y1="0" x2="12" y2="22" stroke="#444" stroke-width="2"/><polygon points="6,20 12,28 18,20" fill="#444"/></svg>
+      </div>
+
+      <!-- SQLite Database -->
+      <div class="db-cylinder">
+        <h3>SQLite Database</h3>
+        <ul>
+          <li>User Accounts</li>
+          <li>Training Samples</li>
+          <li>Prediction History</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- ──────────── CENTER COLUMN ──────────── -->
+    <div class="center-col">
+      <div class="section-label">Biometric Processing Engine</div>
+
+      <div class="section-group">
+
+        <!-- Feature Extraction -->
+        <div class="module bg-blue-light">
+          <h3>Feature Extraction Module</h3>
+          <p>Keyboard: 14-Dim Vector (<br>Dwell, Flight, Digraph, Rhythm)</p>
+          <p style="margin-top:4px;">Mouse: 13-Dim Vector (Velocity,<br>Path, Smoothness, Precision)</p>
+        </div>
+
+        <!-- Arrow -->
+        <div class="arrow-down">
+          <svg width="24" height="22"><line x1="12" y1="0" x2="12" y2="14" stroke="#444" stroke-width="2"/><polygon points="6,12 12,20 18,12" fill="#444"/></svg>
+        </div>
+
+        <!-- Anomaly Detection -->
+        <div class="module bg-yellow-light">
+          <h3>Anomaly Detection Engine<br>(Ensemble)</h3>
+          <ul>
+            <li>Mahalanobis Distance<br>(Ledoit-Wolf Covariance)</li>
+            <li>One-Class SVM</li>
+            <li>Adaptive Thresholding</li>
+          </ul>
+        </div>
+
+        <!-- Arrow -->
+        <div class="arrow-down">
+          <svg width="24" height="22"><line x1="12" y1="0" x2="12" y2="14" stroke="#444" stroke-width="2"/><polygon points="6,12 12,20 18,12" fill="#444"/></svg>
+        </div>
+
+        <!-- Trust Score -->
+        <div class="module bg-orange-light">
+          <h3>Trust Score and Verdict</h3>
+          <ul>
+            <li>Exponential Decay Mapping</li>
+            <li>Temporal Smoothing (EMA)</li>
+            <li>Classification: NORMAL /<br>UNCERTAIN / ANOMALY</li>
+          </ul>
+        </div>
+
+        <!-- Arrow -->
+        <div class="arrow-down">
+          <svg width="24" height="22"><line x1="12" y1="0" x2="12" y2="14" stroke="#444" stroke-width="2"/><polygon points="6,12 12,20 18,12" fill="#444"/></svg>
+        </div>
+
+        <!-- Automated Response -->
+        <div class="module bg-teal-light">
+          <h3>Automated Response Module</h3>
+          <ul>
+            <li>Session Monitoring</li>
+            <li>Anomaly Alerts</li>
+            <li>Activity Tracking</li>
+          </ul>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ──────────── RIGHT COLUMN ──────────── -->
+    <div class="right-col">
+
+      <!-- Model Training Pipeline -->
+      <div class="module bg-gray-blue" style="margin-top: 24px;">
+        <h3>Model Training<br>Pipeline</h3>
+        <ul>
+          <li>RobustScaler<br>Normalization</li>
+          <li>Outlier Filtering (IQR)</li>
+          <li>Per-User Model<br>Storage (joblib)</li>
+        </ul>
+      </div>
+
+      <!-- Training route label -->
+      <div style="text-align:center; margin: 4px 0 8px;">
+        <span style="font-size:9px; color:#777; font-style:italic;">training route</span>
+      </div>
+
+      <!-- Flask Web Dashboard -->
+      <div class="module bg-blue-light" style="border-style: solid; border-width:2px;">
+        <h3>Flask Web Dashboard</h3>
+        <ul>
+          <li>Real-Time Trust<br>Score Display</li>
+          <li>Live Keyboard and<br>Mouse Testing</li>
+          <li>Training Data<br>Collection UI</li>
+          <li>User Authentication<br>(Signup/Login)</li>
+          <li>Configurable<br>Thresholds and<br>Settings</li>
+        </ul>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ════ SVG ARROW OVERLAY ════ -->
+  <svg class="arrows-layer" viewBox="0 0 960 800" preserveAspectRatio="xMidYMid meet" style="position:absolute; top:0; left:0; width:960px; height:800px;">
+    <defs>
+      <marker id="arrowhead" markerWidth="10" markerHeight="7" refX="9" refY="3.5" orient="auto">
+        <polygon points="0 0, 10 3.5, 0 7" fill="#444" />
+      </marker>
+      <marker id="arrowhead-left" markerWidth="10" markerHeight="7" refX="1" refY="3.5" orient="auto">
+        <polygon points="10 0, 0 3.5, 10 7" fill="#444" />
+      </marker>
+    </defs>
+
+    <!-- Left col → Center col: User Input to Feature Extraction -->
+    <line x1="210" y1="140" x2="265" y2="140" stroke="#444" stroke-width="2" marker-end="url(#arrowhead)" />
+
+    <!-- Center → Right: Feature Extraction to Model Training -->
+    <line x1="630" y1="140" x2="665" y2="140" stroke="#444" stroke-width="2" marker-end="url(#arrowhead)" />
+    <text x="638" y="132" font-size="9" fill="#666" font-style="italic">training route</text>
+
+    <!-- Left DB → Center (Anomaly Detection) -->
+    <line x1="210" y1="380" x2="265" y2="320" stroke="#444" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arrowhead)" />
+
+    <!-- Right Model Training → Center Anomaly Detection -->
+    <line x1="665" y1="260" x2="630" y2="300" stroke="#444" stroke-width="2" marker-end="url(#arrowhead-left)" />
+
+    <!-- Right Flask Dashboard → Center Trust Score -->
+    <line x1="665" y1="450" x2="630" y2="430" stroke="#444" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arrowhead-left)" />
+  </svg>
+
+</div>
+
+</body>
+</html>
